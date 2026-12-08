@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
 	CancelIcon,
 	CloseIcon,
@@ -9,6 +9,7 @@ import {
 	SaveIcon,
 	TrashIcon,
 } from "../atoms/icons";
+import Toast from "../atoms/toast";
 
 export default function ListManager({
 	lists,
@@ -18,8 +19,13 @@ export default function ListManager({
 	onCreateList,
 	onRenameList,
 	onDeleteList,
+	toasts,
 }) {
-	const [isOpen, setIsOpen] = useState(false);
+	const modalRef = useRef(null);
+	const titleId = useId();
+	const createInputId = useId();
+	const renameInputId = useId();
+
 	const [newListTitle, setNewListTitle] = useState("");
 	const [renameTitle, setRenameTitle] = useState("");
 	const [isCreating, setIsCreating] = useState(false);
@@ -33,23 +39,21 @@ export default function ListManager({
 	const isBusy = isCreating || isRenaming || isDeleting;
 
 	const openModal = () => {
+		const modal = modalRef.current;
+
+		if (!modal || modal.open) return;
+
 		setNewListTitle("");
 		setRenameTitle(activeTitle);
 		setIsConfirmingDelete(false);
-		setIsOpen(true);
-	};
 
-	const closeModal = () => {
-		if (isBusy) return;
-
-		setIsOpen(false);
-		setIsConfirmingDelete(false);
+		modal.showModal();
 	};
 
 	const handleCreate = async (event) => {
 		event.preventDefault();
 
-		if (!trimmedNewListTitle) return;
+		if (!trimmedNewListTitle || isBusy) return;
 
 		setIsCreating(true);
 
@@ -60,7 +64,7 @@ export default function ListManager({
 				setNewListTitle("");
 				setRenameTitle(newList.title);
 				setIsConfirmingDelete(false);
-				setIsOpen(false);
+				modalRef.current?.close();
 			}
 		} finally {
 			setIsCreating(false);
@@ -71,6 +75,7 @@ export default function ListManager({
 		event.preventDefault();
 
 		if (
+			isBusy ||
 			!activeListId ||
 			!trimmedRenameTitle ||
 			trimmedRenameTitle === activeTitle.trim()
@@ -95,15 +100,16 @@ export default function ListManager({
 	const handleSelectList = (event) => {
 		const nextListId = event.target.value;
 
-		if (!nextListId || nextListId === activeListId) return;
+		if (isBusy || !nextListId || nextListId === activeListId) {
+			return;
+		}
 
 		onSelectList(nextListId);
-		setIsOpen(false);
-		setIsConfirmingDelete(false);
+		modalRef.current?.close();
 	};
 
 	const handleDelete = async () => {
-		if (!activeListId || lists.length <= 1) return;
+		if (isBusy || !activeListId || lists.length <= 1) return;
 
 		if (!isConfirmingDelete) {
 			setIsConfirmingDelete(true);
@@ -116,8 +122,7 @@ export default function ListManager({
 			const deletedListId = await onDeleteList(activeListId);
 
 			if (deletedListId) {
-				setIsOpen(false);
-				setIsConfirmingDelete(false);
+				modalRef.current?.close();
 			}
 		} finally {
 			setIsDeleting(false);
@@ -135,36 +140,38 @@ export default function ListManager({
 				<ListIcon size="size-4" />
 			</button>
 
-			<div
-				className={`modal ${isOpen ? "modal-open" : ""}`}
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="list-manager-title"
+			<dialog
+				ref={modalRef}
+				className="modal"
+				aria-labelledby={titleId}
+				data-inline-toasts={toasts ? "" : undefined}
+				onClose={() => setIsConfirmingDelete(false)}
+				onCancel={(event) => {
+					if (isBusy) {
+						event.preventDefault();
+					}
+				}}
 			>
-				<div className="modal-box max-h-[85vh] w-[92vw] max-w-md overflow-y-auto text-left">
-					<div className="flex items-start justify-between gap-4">
-						<div>
-							<h3 id="list-manager-title" className="text-xl font-bold">
-								Manage Shopping Lists
-							</h3>
+				<div className="modal-box max-h-[85dvh] w-[92vw] max-w-md overflow-y-auto text-left">
+					<div>
+						<h3 id={titleId} className="text-xl font-bold">
+							Manage Shopping Lists
+						</h3>
 
-							<p className="mt-1 text-sm text-base-content/70">
-								Switch lists, create a new list, or edit the current one.
-							</p>
-						</div>
+						<p className="mt-1 text-sm text-base-content/70">
+							Switch lists, create a new list, or edit the current one.
+						</p>
 					</div>
 
 					<div className="mt-5 flex flex-col gap-4">
 						{lists.length > 1 && (
-							<label className="form-control w-full">
-								<div className="label">
-									<span className="label-text font-bold">
-										Change Active List
-									</span>
-								</div>
+							<label className="flex w-full min-w-0 flex-col gap-1">
+								<span className="text-sm font-semibold">
+									Change Active List
+								</span>
 
 								<select
-									className="select select-bordered w-full"
+									className="select w-full min-w-0 text-base"
 									value={activeListId ?? ""}
 									onChange={handleSelectList}
 									disabled={isBusy}
@@ -177,17 +184,22 @@ export default function ListManager({
 								</select>
 							</label>
 						)}
-						<form className="form-control w-full" onSubmit={handleCreate}>
-							<div className="label">
-								<span className="label-text font-bold">Create a New List</span>
-							</div>
+
+						<form
+							className="flex w-full flex-col gap-1"
+							onSubmit={handleCreate}
+						>
+							<label htmlFor={createInputId} className="text-sm font-semibold">
+								Create a New List
+							</label>
 
 							<div className="flex gap-2">
 								<input
+									id={createInputId}
 									type="text"
 									value={newListTitle}
 									onChange={(event) => setNewListTitle(event.target.value)}
-									className="input input-bordered min-w-0 flex-1"
+									className="input min-w-0 flex-1 text-base"
 									placeholder="Costco run"
 									maxLength={50}
 									disabled={isBusy}
@@ -195,7 +207,7 @@ export default function ListManager({
 
 								<button
 									type="submit"
-									className="btn btn-primary h-auto px-4 py-2"
+									className="btn btn-primary h-auto shrink-0 px-4 py-2"
 									disabled={isBusy || !trimmedNewListTitle}
 								>
 									{isCreating ? "Creating..." : "Create"}
@@ -204,41 +216,42 @@ export default function ListManager({
 							</div>
 						</form>
 
-						<form onSubmit={handleRename}>
-							<label className="form-control w-full">
-								<div className="label">
-									<span className="label-text font-bold">
-										Rename Current List
-									</span>
-								</div>
-
-								<div className="flex gap-2">
-									<input
-										type="text"
-										value={renameTitle}
-										onChange={(event) => {
-											setRenameTitle(event.target.value);
-											setIsConfirmingDelete(false);
-										}}
-										className="input input-bordered min-w-0 flex-1"
-										maxLength={50}
-										disabled={isBusy || !activeListId}
-									/>
-
-									<button
-										type="submit"
-										className="btn btn-outline h-auto px-4 py-2"
-										disabled={
-											isBusy ||
-											!trimmedRenameTitle ||
-											trimmedRenameTitle === activeTitle.trim()
-										}
-									>
-										{isRenaming ? "Saving..." : "Save"}
-										<SaveIcon size="size-4" />
-									</button>
-								</div>
+						<form
+							className="flex w-full flex-col gap-1"
+							onSubmit={handleRename}
+						>
+							<label htmlFor={renameInputId} className="text-sm font-semibold">
+								Rename Current List
 							</label>
+
+							<div className="flex gap-2">
+								<input
+									id={renameInputId}
+									type="text"
+									value={renameTitle}
+									onChange={(event) => {
+										setRenameTitle(event.target.value);
+										setIsConfirmingDelete(false);
+									}}
+									className="input min-w-0 flex-1 text-base"
+									maxLength={50}
+									disabled={isBusy || !activeListId}
+								/>
+
+								<button
+									type="submit"
+									className="btn btn-outline h-auto shrink-0 px-4 py-2"
+									disabled={
+										isBusy ||
+										!activeListId ||
+										!trimmedRenameTitle ||
+										trimmedRenameTitle === activeTitle.trim()
+									}
+								>
+									{isRenaming ? "Saving..." : "Save"}
+									<SaveIcon size="size-4" />
+								</button>
+							</div>
 						</form>
 
 						<div className="card card-sm bg-error/10">
@@ -255,7 +268,7 @@ export default function ListManager({
 									</p>
 								)}
 
-								<div className="grid grid-cols-2 gap-2 mt-4">
+								<div className="mt-4 grid grid-cols-2 gap-2">
 									{isConfirmingDelete && (
 										<button
 											type="button"
@@ -267,14 +280,13 @@ export default function ListManager({
 											<CancelIcon size="size-4" />
 										</button>
 									)}
+
 									<button
 										type="button"
-										className={`btn h-auto px-4 py-2 ${
-											isConfirmingDelete
-												? "btn-error"
-												: "btn-error btn-outline col-span-2"
+										className={`btn btn-error h-auto px-4 py-2 ${
+											isConfirmingDelete ? "" : "btn-outline col-span-2"
 										}`}
-										disabled={isBusy || lists.length <= 1}
+										disabled={isBusy || !activeListId || lists.length <= 1}
 										onClick={handleDelete}
 									>
 										{lists.length <= 1
@@ -289,29 +301,34 @@ export default function ListManager({
 								</div>
 							</div>
 						</div>
+
+						<Toast toasts={toasts} inline />
 					</div>
 
 					<div className="modal-action">
-						<button
-							type="button"
-							className="btn h-auto px-4 py-2"
-							onClick={closeModal}
-							disabled={isBusy}
-						>
-							Close
-							<CloseIcon size="size-4" />
-						</button>
+						<form method="dialog">
+							<button
+								type="submit"
+								className="btn btn-outline h-auto px-4 py-2"
+								disabled={isBusy}
+							>
+								Close
+								<CloseIcon size="size-4" />
+							</button>
+						</form>
 					</div>
 				</div>
 
-				<button
-					type="button"
-					className="modal-backdrop"
-					aria-label="Close"
-					onClick={closeModal}
-					disabled={isBusy}
-				/>
-			</div>
+				<form method="dialog" className="modal-backdrop">
+					<button
+						type="submit"
+						aria-label="Close list manager"
+						disabled={isBusy}
+					>
+						Close
+					</button>
+				</form>
+			</dialog>
 		</>
 	);
 }

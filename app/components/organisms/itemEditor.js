@@ -37,6 +37,8 @@ export default function ItemEditor({
 		currentSuggestion.category === category &&
 		currentSuggestion.source !== "fallback";
 
+	const isBusy = isSaving || isDeleting;
+
 	const handleNameChange = (event) => {
 		const nextName = event.target.value;
 
@@ -58,10 +60,6 @@ export default function ItemEditor({
 		setQuantity(1);
 		setNote("");
 		setHasSelectedCategory(false);
-
-		// Deliberately keep the current category.
-		// A new name can replace it with another
-		// automatic suggestion.
 	};
 
 	const handleSubmit = async (event) => {
@@ -75,7 +73,7 @@ export default function ItemEditor({
 			!Number.isInteger(safeQuantity) ||
 			safeQuantity < 1 ||
 			safeQuantity > 99 ||
-			isSaving
+			isBusy
 		) {
 			return;
 		}
@@ -106,11 +104,17 @@ export default function ItemEditor({
 				return;
 			}
 
-			void rememberCategoryPreference?.({
-				name: trimmedName,
-				category,
-				wasManuallySelected: hasSelectedCategory,
-			});
+			void Promise.resolve()
+				.then(() =>
+					rememberCategoryPreference?.({
+						name: trimmedName,
+						category,
+						wasManuallySelected: hasSelectedCategory,
+					}),
+				)
+				.catch((error) => {
+					console.error("Unable to remember category preference", error);
+				});
 
 			resetAddForm();
 		} finally {
@@ -119,7 +123,7 @@ export default function ItemEditor({
 	};
 
 	const handleDelete = async () => {
-		if (!item || !onDeleteItem || isDeleting) {
+		if (!item || !onDeleteItem || isBusy) {
 			return;
 		}
 
@@ -139,8 +143,6 @@ export default function ItemEditor({
 		}
 	};
 
-	const isBusy = isSaving || isDeleting;
-
 	return (
 		<>
 			<form className="flex flex-col gap-4" onSubmit={handleSubmit}>
@@ -154,8 +156,8 @@ export default function ItemEditor({
 					</p>
 				</div>
 
-				<label className="form-control w-full">
-					<span className="label-text mb-1 font-bold">Item name</span>
+				<label className="flex w-full min-w-0 flex-col gap-1">
+					<span className="text-sm font-semibold">Item name</span>
 
 					<input
 						type="text"
@@ -163,15 +165,15 @@ export default function ItemEditor({
 						maxLength={100}
 						value={name}
 						onChange={handleNameChange}
-						className="input input-bordered w-full"
+						className="input w-full min-w-0 text-base"
 						placeholder="Milk, eggs, apples..."
 						disabled={isBusy}
 					/>
 				</label>
 
 				<div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2">
-					<label className="form-control">
-						<span className="label-text mb-1 font-bold">Qty</span>
+					<label className="flex min-w-0 flex-col gap-1">
+						<span className="text-sm font-semibold">Qty</span>
 
 						<input
 							type="number"
@@ -184,23 +186,22 @@ export default function ItemEditor({
 
 								setQuantity(Number.isNaN(value) ? "" : value);
 							}}
-							className="input input-bordered w-full"
+							className="input w-full min-w-0 text-base"
 							disabled={isBusy}
 						/>
 					</label>
 
-					<label className="form-control">
-						<span className="label-text mb-1 font-bold">Category</span>
+					<label className="flex min-w-0 flex-col gap-1">
+						<span className="text-sm font-semibold">Category</span>
 
 						<select
 							required
 							value={category}
 							onChange={(event) => {
 								setCategory(event.target.value);
-
 								setHasSelectedCategory(true);
 							}}
-							className="select select-bordered w-full"
+							className="select w-full min-w-0 text-base"
 							disabled={isBusy}
 						>
 							{CATEGORIES.map((category) => (
@@ -213,22 +214,26 @@ export default function ItemEditor({
 				</div>
 
 				{isShowingAutomaticSuggestion && (
-					<p className="-mt-2 text-xs text-primary">
+					<p className="-mt-2 text-xs font-medium text-primary">
 						{currentSuggestion.source === "preference"
 							? "Remembered for this household"
 							: "Suggested from the item name"}
 					</p>
 				)}
 
-				<label className="form-control w-full">
-					<span className="label-text mb-1 font-bold">Note</span>
+				<label className="flex w-full min-w-0 flex-col gap-1">
+					<span className="flex items-center gap-2">
+						<span className="text-sm font-semibold">Note</span>
+
+						<span className="badge badge-sm badge-secondary">Optional</span>
+					</span>
 
 					<textarea
 						value={note}
 						onChange={(event) => setNote(event.target.value)}
 						maxLength={120}
 						rows={3}
-						className="textarea textarea-bordered w-full"
+						className="textarea w-full min-w-0 text-base"
 						placeholder="Brand, flavour, backup choice..."
 						disabled={isBusy}
 					/>
