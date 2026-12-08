@@ -18,6 +18,7 @@ export default function MobileShoppingListView({
 	rememberCategoryPreference,
 	onRequestClearCompleted,
 	onRequestDeleteAll,
+	toasts,
 }) {
 	const [isShoppingMode, setIsShoppingMode] = useState(false);
 
@@ -48,6 +49,7 @@ export default function MobileShoppingListView({
 					onAddItem={shoppingList.handleAddItem}
 					suggestCategory={suggestCategory}
 					rememberCategoryPreference={rememberCategoryPreference}
+					toasts={toasts}
 				/>
 			)}
 

@@ -1,12 +1,14 @@
 "use client";
 
 import { useId, useRef } from "react";
+import Toast from "@/app/components/atoms/toast";
 import MobileNewItemForm from "./mobileNewItemForm";
 
 export default function MobileAddItemModal({
 	onAddItem,
 	suggestCategory,
 	rememberCategoryPreference,
+	toasts,
 }) {
 	const modalRef = useRef(null);
 	const titleId = useId();
@@ -34,9 +36,10 @@ export default function MobileAddItemModal({
 				ref={modalRef}
 				className="modal modal-top"
 				aria-labelledby={titleId}
+				data-inline-toasts
 			>
-				<div className="modal-box w-full max-w-none p-4">
-					<div className="mb-4 flex items-center justify-between">
+				<div className="modal-box flex w-full max-w-none flex-col gap-3 p-4">
+					<div className="flex items-center justify-between border-b border-base-300 pb-3">
 						<h2 id={titleId} className="text-lg font-bold">
 							Adding Items
 						</h2>
@@ -56,6 +59,8 @@ export default function MobileAddItemModal({
 						suggestCategory={suggestCategory}
 						rememberCategoryPreference={rememberCategoryPreference}
 					/>
+
+					<Toast toasts={toasts} inline />
 				</div>
 
 				<form method="dialog" className="modal-backdrop">

@@ -155,6 +155,7 @@ export default function ShoppingListClient({
 						rememberCategoryPreference={rememberCategoryPreference}
 						onRequestClearCompleted={requestClearCompleted}
 						onRequestDeleteAll={requestDeleteAll}
+						toasts={toasts}
 					/>
 				</div>
 

@@ -71,13 +71,18 @@ export function addToast(setToasts, toast) {
 	}, toast.duration ?? DEFAULT_TOAST_DURATION);
 }
 
-export default function Toast({ toasts }) {
-	if (!toasts.length) {
-		return null;
-	}
+export default function Toast({ toasts = [], inline = false }) {
+	if (!toasts.length) return null;
+
+	const containerClass = inline
+		? "flex w-full flex-col gap-2"
+		: "toast toast-top toast-center z-100 w-full max-w-md px-4 pt-[env(safe-area-inset-top)]";
 
 	return (
-		<div className="toast toast-top toast-center z-100 w-full max-w-md px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+		<div
+			data-toast-placement={inline ? "inline" : "page"}
+			className={containerClass}
+		>
 			{toasts.map((toast) => {
 				const type = normalizeToastType(toast.type);
 				const alertClass = alertClassByType[type] ?? "alert-info";
@@ -89,7 +94,7 @@ export default function Toast({ toasts }) {
 						role={isUrgent ? "alert" : "status"}
 						aria-live={isUrgent ? "assertive" : "polite"}
 						aria-atomic="true"
-						className={`alert ${alertClass} alert-soft alert-vertical items-start border border-base-300 shadow-lg sm:alert-horizontal`}
+						className={`alert ${alertClass} alert-soft alert-vertical sm:alert-horizontal w-full items-start border border-base-300 shadow-sm`}
 					>
 						<div>
 							<p className="font-bold">{toast.title}</p>
