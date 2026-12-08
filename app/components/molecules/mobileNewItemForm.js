@@ -43,8 +43,10 @@ export default function MobileNewItemForm({
 		}));
 	};
 
-	const resetForm = () => {
-		setDraft({ ...initialDraft });
+	const resetForm = (submittedDraft) => {
+		setDraft((current) =>
+			current === submittedDraft ? { ...initialDraft } : current,
+		);
 	};
 
 	const handleChangeQuantity = (amount) => {
@@ -71,6 +73,8 @@ export default function MobileNewItemForm({
 			return;
 		}
 
+		const submittedDraft = draft;
+
 		const newItem = {
 			name: trimmedName,
 			quantity: safeQuantity,
@@ -86,6 +90,8 @@ export default function MobileNewItemForm({
 
 			if (!wasAdded) return;
 
+			resetForm(submittedDraft);
+
 			void Promise.resolve()
 				.then(() =>
 					rememberCategoryPreference?.({
@@ -97,8 +103,6 @@ export default function MobileNewItemForm({
 				.catch((error) => {
 					console.error("Unable to remember category preference", error);
 				});
-
-			resetForm();
 		} catch (error) {
 			console.error("Unable to add item", error);
 		} finally {
@@ -119,12 +123,12 @@ export default function MobileNewItemForm({
 					placeholder="Add an item..."
 					value={draft.name}
 					onChange={(event) => updateDraft("name", event.target.value)}
+					inputMode="text"
 					enterKeyHint="go"
 					autoComplete="off"
-					readOnly={isSubmitting}
+					autoCapitalize="sentences"
 					required
-					className="input input-bordered
-                        min-w-0 flex-1 text-base"
+					className="input input-bordered min-w-0 flex-1 text-base"
 				/>
 
 				<button
@@ -165,66 +169,70 @@ export default function MobileNewItemForm({
 					disabled={isSubmitting}
 					className="flex flex-col gap-3 border-t border-base-300 pt-3"
 				>
-					<div className="flex flex-col gap-1">
-						<span className="text-sm font-semibold">Quantity</span>
+					<div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-4">
+						<div className="flex min-w-0 flex-col gap-1">
+							<span className="text-sm font-semibold">Quantity</span>
 
-						<div className="flex gap-2 w-full">
-							<button
-								type="button"
-								aria-label="Decrease quantity"
-								disabled={draft.quantity <= 1}
-								onClick={() => handleChangeQuantity(-1)}
-								className="btn btn-accent"
-							>
-								-
-							</button>
+							<div className="flex w-full gap-1">
+								<button
+									type="button"
+									aria-label="Decrease quantity"
+									disabled={draft.quantity <= 1}
+									onClick={() => handleChangeQuantity(-1)}
+									className="btn btn-square btn-accent"
+								>
+									-
+								</button>
 
-							<div
-								aria-live="polite"
-								className=" flex flex-1 items-center justify-center border border-base-300 font-semibold rounded"
-							>
-								{draft.quantity}
+								<div
+									aria-live="polite"
+									className="flex  flex-1 items-center justify-center rounded border border-base-300 font-semibold"
+								>
+									{draft.quantity}
+								</div>
+
+								<button
+									type="button"
+									aria-label="Increase quantity"
+									disabled={draft.quantity >= 99}
+									onClick={() => handleChangeQuantity(1)}
+									className="btn btn-square btn-primary"
+								>
+									+
+								</button>
 							</div>
-
-							<button
-								type="button"
-								aria-label="Increase quantity"
-								disabled={draft.quantity >= 99}
-								onClick={() => handleChangeQuantity(1)}
-								className="btn btn-primary"
-							>
-								+
-							</button>
 						</div>
+
+						<label className="flex min-w-0 flex-col gap-1">
+							<span className="text-sm font-semibold">Category</span>
+
+							<select
+								value={draft.categoryOverride ?? ""}
+								onChange={(event) =>
+									updateDraft("categoryOverride", event.target.value || null)
+								}
+								className="select select-bordered w-full min-w-0 text-base"
+							>
+								<option value="">Auto — {automaticCategoryLabel}</option>
+
+								{CATEGORIES.map((item) => (
+									<option key={item.value} value={item.value}>
+										{item.label}
+									</option>
+								))}
+							</select>
+
+							{isAutomatic &&
+								suggestion &&
+								suggestion.source !== "fallback" && (
+									<span className="text-xs text-primary">
+										{suggestion.source === "preference"
+											? "Remembered for this household"
+											: "Suggested from the item name"}
+									</span>
+								)}
+						</label>
 					</div>
-
-					<label className="flex flex-col gap-1">
-						<span className="text-sm font-semibold">Category</span>
-
-						<select
-							value={draft.categoryOverride ?? ""}
-							onChange={(event) =>
-								updateDraft("categoryOverride", event.target.value || null)
-							}
-							className="select select-bordered w-full text-base"
-						>
-							<option value="">Auto — {automaticCategoryLabel}</option>
-
-							{CATEGORIES.map((item) => (
-								<option key={item.value} value={item.value}>
-									{item.label}
-								</option>
-							))}
-						</select>
-
-						{isAutomatic && suggestion && suggestion.source !== "fallback" && (
-							<span className="text-xs text-primary">
-								{suggestion.source === "preference"
-									? "Remembered for this household"
-									: "Suggested from the item name"}
-							</span>
-						)}
-					</label>
 
 					<label className="flex flex-col gap-1">
 						<span className="text-sm font-semibold">
