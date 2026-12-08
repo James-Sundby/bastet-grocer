@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import MobileNewItemForm from "./mobileNewItemForm";
 
 export default function MobileAddItemModal({
@@ -9,6 +9,7 @@ export default function MobileAddItemModal({
 	rememberCategoryPreference,
 }) {
 	const modalRef = useRef(null);
+	const titleId = useId();
 
 	const openModal = () => {
 		const modal = modalRef.current;
@@ -17,10 +18,6 @@ export default function MobileAddItemModal({
 
 		modal.showModal();
 		modal.querySelector('input[type="text"]')?.focus();
-	};
-
-	const closeModal = () => {
-		modalRef.current?.close();
 	};
 
 	return (
@@ -36,21 +33,19 @@ export default function MobileAddItemModal({
 			<dialog
 				ref={modalRef}
 				className="modal modal-top"
-				aria-labelledby="add-items-title"
+				aria-labelledby={titleId}
 			>
 				<div className="modal-box w-full max-w-none p-4">
-					<div className="mb-4 flex items-center justify-between">
-						<h2 id="add-items-title" className="text-xl font-bold">
+					<div className="mb-3 flex items-center justify-between">
+						<h2 id={titleId} className="text-lg font-bold">
 							Add Items
 						</h2>
 
-						<button
-							type="button"
-							onClick={closeModal}
-							className="btn btn-ghost"
-						>
-							Done
-						</button>
+						<form method="dialog">
+							<button type="submit" className="btn btn-ghost btn-sm">
+								Done
+							</button>
+						</form>
 					</div>
 
 					<MobileNewItemForm

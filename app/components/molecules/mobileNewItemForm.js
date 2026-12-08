@@ -111,11 +111,7 @@ export default function MobileNewItemForm({
 	};
 
 	return (
-		<form
-			onSubmit={handleSubmit}
-			className="flex flex-col gap-2 rounded-md border
-                border-base-300 bg-base-100 p-3"
-		>
+		<form onSubmit={handleSubmit} className="flex flex-col gap-2">
 			<div className="flex items-center gap-2">
 				<input
 					type="text"
