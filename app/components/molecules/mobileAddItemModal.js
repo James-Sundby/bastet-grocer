@@ -35,7 +35,7 @@ export default function MobileAddItemModal({
 
 			<dialog
 				ref={modalRef}
-				className="modal"
+				className="modal modal-top"
 				aria-labelledby="add-items-title"
 			>
 				<div className="modal-box w-full max-w-none p-4">
