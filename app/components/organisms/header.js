@@ -4,11 +4,10 @@ import {
 	OrganizationSwitcher,
 	Show,
 	SignInButton,
-	SignUpButton,
 	UserButton,
 } from "@clerk/nextjs";
 
-import { SignInIcon, SignUpIcon } from "@/app/components/atoms/icons";
+import { SignInIcon } from "@/app/components/atoms/icons";
 
 export default function Header() {
 	return (
@@ -39,15 +38,6 @@ export default function Header() {
 
 					<Show when="signed-out">
 						<div className="flex items-center gap-2">
-							<SignUpButton mode="modal" forceRedirectUrl="/shopping-list">
-								<button
-									type="button"
-									className="btn btn-primary btn-sm sm:btn-md"
-								>
-									Create Account
-									<SignUpIcon size="size-4" />
-								</button>
-							</SignUpButton>
 							<SignInButton mode="modal" forceRedirectUrl="/shopping-list">
 								<button
 									type="button"
