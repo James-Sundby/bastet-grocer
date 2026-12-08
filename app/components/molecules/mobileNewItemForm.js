@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CATEGORIES } from "@/app/constants/categories";
 
 const initialDraft = {
@@ -15,6 +15,8 @@ export default function MobileNewItemForm({
 	suggestCategory,
 	rememberCategoryPreference,
 }) {
+	const detailsId = useId();
+
 	const [draft, setDraft] = useState(initialDraft);
 	const [isExpanded, setIsExpanded] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -124,16 +126,20 @@ export default function MobileNewItemForm({
 					autoComplete="off"
 					autoCapitalize="sentences"
 					required
-					className="input input-bordered min-w-0 flex-1 text-base"
+					className="input min-w-0 flex-1 text-base"
 				/>
 
 				<button
 					type="submit"
+					aria-label={isSubmitting ? "Adding item" : "Add item"}
 					disabled={isSubmitting || !draft.name.trim()}
 					className="btn btn-primary w-20 shrink-0"
 				>
 					{isSubmitting ? (
-						<span className="loading loading-spinner loading-sm" />
+						<span
+							aria-hidden="true"
+							className="loading loading-spinner loading-sm"
+						/>
 					) : (
 						"+ Add"
 					)}
@@ -151,9 +157,9 @@ export default function MobileNewItemForm({
 				<button
 					type="button"
 					aria-expanded={isExpanded}
-					aria-controls="mobile-item-details"
+					aria-controls={isExpanded ? detailsId : undefined}
 					onClick={() => setIsExpanded((current) => !current)}
-					className="btn btn-ghost btn-sm"
+					className="btn btn-outline btn-sm h-auto shrink-0 px-4 py-2"
 				>
 					Details {isExpanded ? "▴" : "▾"}
 				</button>
@@ -161,11 +167,13 @@ export default function MobileNewItemForm({
 
 			{isExpanded && (
 				<fieldset
-					id="mobile-item-details"
+					id={detailsId}
 					disabled={isSubmitting}
-					className="flex flex-col gap-3 border-t border-base-300 pt-3"
+					className="flex min-w-0 flex-col gap-3 border-t border-base-300 pt-3"
 				>
-					<div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-4">
+					<legend className="sr-only">Item details</legend>
+
+					<div className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-3">
 						<div className="flex min-w-0 flex-col gap-1">
 							<span className="text-sm font-semibold">Quantity</span>
 
@@ -182,7 +190,7 @@ export default function MobileNewItemForm({
 
 								<div
 									aria-live="polite"
-									className="flex  flex-1 items-center justify-center rounded border border-base-300 font-semibold"
+									className="flex min-w-0 flex-1 items-center justify-center rounded border border-base-300 font-semibold"
 								>
 									{draft.quantity}
 								</div>
@@ -207,7 +215,7 @@ export default function MobileNewItemForm({
 								onChange={(event) =>
 									updateDraft("categoryOverride", event.target.value || null)
 								}
-								className="select select-bordered w-full min-w-0 text-base"
+								className="select w-full min-w-0 text-base"
 							>
 								<option value="">Auto — {automaticCategoryLabel}</option>
 
@@ -221,7 +229,7 @@ export default function MobileNewItemForm({
 							{isAutomatic &&
 								suggestion &&
 								suggestion.source !== "fallback" && (
-									<span className="text-xs text-primary">
+									<span className="text-xs font-medium text-primary">
 										{suggestion.source === "preference"
 											? "Remembered for this household"
 											: "Suggested from the item name"}
@@ -231,9 +239,10 @@ export default function MobileNewItemForm({
 					</div>
 
 					<label className="flex flex-col gap-1">
-						<span className="text-sm font-semibold">
-							Note
-							<span className="ml-2 font-normal opacity-60">Optional</span>
+						<span className="flex items-center gap-2">
+							<span className="text-sm font-semibold">Note</span>
+
+							<span className="badge badge-sm badge-secondary">Optional</span>
 						</span>
 
 						<textarea
@@ -242,7 +251,7 @@ export default function MobileNewItemForm({
 							maxLength={120}
 							rows={2}
 							placeholder="Brand, flavour, backup choice..."
-							className="textarea textarea-bordered w-full text-base"
+							className="textarea w-full text-base"
 						/>
 					</label>
 				</fieldset>

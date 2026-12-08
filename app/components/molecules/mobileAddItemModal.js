@@ -36,13 +36,16 @@ export default function MobileAddItemModal({
 				aria-labelledby={titleId}
 			>
 				<div className="modal-box w-full max-w-none p-4">
-					<div className="mb-3 flex items-center justify-between">
+					<div className="mb-4 flex items-center justify-between">
 						<h2 id={titleId} className="text-lg font-bold">
-							Add Items
+							Adding Items
 						</h2>
 
 						<form method="dialog">
-							<button type="submit" className="btn btn-ghost btn-sm">
+							<button
+								type="submit"
+								className="btn btn-outline btn-sm h-auto px-4 py-2"
+							>
 								Done
 							</button>
 						</form>
@@ -54,6 +57,12 @@ export default function MobileAddItemModal({
 						rememberCategoryPreference={rememberCategoryPreference}
 					/>
 				</div>
+
+				<form method="dialog" className="modal-backdrop">
+					<button type="submit" aria-label="Close modal">
+						Close
+					</button>
+				</form>
 			</dialog>
 		</>
 	);
