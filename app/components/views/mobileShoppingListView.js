@@ -3,7 +3,7 @@
 import { useState } from "react";
 import ClearCompletedButton from "@/app/components/atoms/clearCompletedButton";
 import DeleteAllButton from "@/app/components/atoms/deleteAllButton";
-import NewItemForm from "@/app/components/molecules/newItemForm";
+import MobileNewItemForm from "@/app/components/molecules/mobileNewItemForm";
 import ItemList from "@/app/components/organisms/itemList";
 import ListManager from "@/app/components/organisms/listManager";
 import ShoppingListHeader from "@/app/components/organisms/shoppingListHeader";
@@ -42,7 +42,8 @@ export default function MobileShoppingListView({
 			/>
 
 			{!isShoppingMode && (
-				<NewItemForm
+				<MobileNewItemForm
+					key={activeListId}
 					onAddItem={shoppingList.handleAddItem}
 					suggestCategory={suggestCategory}
 					rememberCategoryPreference={rememberCategoryPreference}
