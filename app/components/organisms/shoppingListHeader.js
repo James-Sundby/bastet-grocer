@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRightIcon, PlayIcon, StopIcon } from "../atoms/icons";
+import { PlayIcon, StopIcon } from "../atoms/icons";
 
 export default function ShoppingListHeader({
 	activeList,

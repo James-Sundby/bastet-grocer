@@ -8,6 +8,7 @@ function mapQuickAddRow(row) {
 		quantity: row.quantity,
 		category: row.category,
 		note: row.note ?? "",
+		updatedAt: row.updated_at ?? null,
 	};
 }
 
@@ -26,7 +27,7 @@ export async function getQuickAddItems(supabase, userId) {
 
 	const { data, error } = await supabase
 		.from("quick_add_items")
-		.select("id, name, quantity, category, note")
+		.select("id, name, quantity, category, note, updated_at")
 		.eq("user_id", userId)
 		.order("category", { ascending: true })
 		.order("name", { ascending: true });
@@ -102,9 +103,20 @@ export async function changeQuickAddQuantity(supabase, itemId, delta) {
 	return { id: data.id, quantity: data.quantity };
 }
 
-export async function updateQuickAddItem(supabase, itemId, item) {
+export async function updateQuickAddItem(
+	supabase,
+	itemId,
+	item,
+	expectedUpdatedAt,
+) {
 	if (!itemId) {
 		throw new Error("Item ID is required.");
+	}
+
+	if (!expectedUpdatedAt) {
+		throw new Error(
+			"This item is out of date. Refresh the list and try again.",
+		);
 	}
 
 	const normalizedItem = normalizeItemFields(item);
@@ -119,11 +131,18 @@ export async function updateQuickAddItem(supabase, itemId, item) {
 			note: normalizedItem.note,
 		})
 		.eq("id", itemId)
-		.select("id, name, quantity, category, note")
-		.single();
+		.eq("updated_at", expectedUpdatedAt)
+		.select("id, name, quantity, category, note, updated_at")
+		.maybeSingle();
 
 	if (error) {
 		throwFriendlyDuplicateError(error);
+	}
+
+	if (!data) {
+		throw new Error(
+			"Someone else changed or removed this item. Refresh the list and reopen the editor.",
+		);
 	}
 
 	return mapQuickAddRow(data);

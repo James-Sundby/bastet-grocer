@@ -138,7 +138,7 @@ export async function clearShoppingList(supabase, listId) {
 		);
 	}
 
-	return true;
+	return data.map((row) => row.id);
 }
 
 export async function clearCompletedItems(supabase, listId) {

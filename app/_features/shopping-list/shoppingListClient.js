@@ -12,24 +12,37 @@ import { GroceryPageSkeleton } from "@/app/components/atoms/skeletons";
 import Toast from "@/app/components/atoms/toast";
 import ConfirmModal from "@/app/components/molecules/confirmModal";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
+import SyncWarning from "@/app/components/molecules/syncWarning";
 import GroceryPageShell from "@/app/components/templates/groceryPageShell";
 import DesktopShoppingListView from "../../components/views/desktopShoppingListView";
 import MobileShoppingListView from "../../components/views/mobileShoppingListView";
 
-export default function ShoppingListClient({
+export default function ShoppingListClient(props) {
+	const { isLoaded, orgId, userId, orgRole } = useAuth();
+
+	if (!isLoaded || orgId !== props.orgId || userId !== props.userId) {
+		return <GroceryPageSkeleton />;
+	}
+
+	return (
+		<ShoppingListClientContent
+			key={`${orgId}:${userId}`}
+			{...props}
+			orgRole={orgRole}
+		/>
+	);
+}
+
+function ShoppingListClientContent({
 	orgId,
-	requestedListId,
+	orgRole,
 	initialLists,
 	initialActiveListId,
 	initialItems,
 }) {
 	const supabase = useSupabaseClient();
 
-	const { isLoaded, orgId: currentOrgId, orgRole } = useAuth();
-
-	const permissions = getHouseholdPermissions(
-		isLoaded && currentOrgId === orgId ? orgRole : null,
-	);
+	const permissions = getHouseholdPermissions(orgRole);
 
 	const [toasts, setToasts] = useState([]);
 	const [confirmModal, setConfirmModal] = useState(null);
@@ -46,6 +59,8 @@ export default function ShoppingListClient({
 		isReady: isListReady,
 		hasError: hasListError,
 		errorMessage: listErrorMessage,
+		syncError: listSyncError,
+		refresh: refreshLists,
 		lists,
 		activeList,
 		activeListId,
@@ -56,10 +71,7 @@ export default function ShoppingListClient({
 	} = useActiveGroceryList({
 		supabase,
 		orgId,
-		requestedListId,
 		initialLists,
-		initialActiveListId,
-		listPath: "/shopping-list",
 		setToasts,
 		canManageLists: permissions.canManageLists,
 	});
@@ -176,8 +188,16 @@ export default function ShoppingListClient({
 	return (
 		<>
 			<GroceryPageShell width="shopping" desktopMode="workspace">
+				{(listSyncError || shoppingList.syncError) && (
+					<SyncWarning
+						onRetry={() =>
+							Promise.all([refreshLists(), shoppingList.refresh()])
+						}
+					/>
+				)}
 				<div className="w-full lg:hidden">
 					<MobileShoppingListView
+						key={activeListId}
 						activeList={activeList}
 						activeListId={activeListId}
 						listManagerProps={listManagerProps}
@@ -193,6 +213,7 @@ export default function ShoppingListClient({
 
 				<div className="hidden min-h-0 w-full flex-1 lg:block">
 					<DesktopShoppingListView
+						key={activeListId}
 						activeList={activeList}
 						activeListId={activeListId}
 						listManagerProps={listManagerProps}
