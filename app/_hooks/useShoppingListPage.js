@@ -22,6 +22,7 @@ export function useShoppingListPage({
 	initialItems = null,
 	setToasts,
 	rememberCategoryPreference,
+	canDeleteItems = false,
 }) {
 	const itemQueryKey =
 		orgId && activeListId ? `${orgId}:${activeListId}` : null;
@@ -79,6 +80,20 @@ export function useShoppingListPage({
 
 	const notify = (toast) => {
 		if (setToasts) addToast(setToasts, toast);
+	};
+
+	const requireItemDeletion = () => {
+		if (canDeleteItems) {
+			return true;
+		}
+
+		notify({
+			title: "Administrator access required",
+			message: "Only household administrators can remove grocery items.",
+			type: "warning",
+		});
+
+		return false;
 	};
 
 	// Render server-provided initial data immediately, then silently
@@ -258,6 +273,8 @@ export function useShoppingListPage({
 	};
 
 	const handleRemoveItem = async (removedItem) => {
+		if (!requireItemDeletion()) return false;
+
 		try {
 			await removeItem(supabase, removedItem.id);
 
@@ -394,6 +411,7 @@ export function useShoppingListPage({
 	};
 
 	const handleClearShoppingList = async () => {
+		if (!requireItemDeletion()) return false;
 		if (!activeListId || !items.length) return false;
 
 		try {
@@ -419,6 +437,7 @@ export function useShoppingListPage({
 	};
 
 	const handleClearCompleted = async () => {
+		if (!requireItemDeletion()) return false;
 		if (!activeListId || !completedCount) return false;
 
 		try {

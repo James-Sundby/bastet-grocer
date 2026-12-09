@@ -116,18 +116,20 @@ function GroceryListRow({
 				)}
 			</button>
 
-			<button
-				type="button"
-				aria-label={`Rename ${list.title}`}
-				title={`Rename ${list.title}`}
-				onClick={onRename}
-				disabled={isBusy}
-				className="btn btn-square btn-outline shrink-0"
-			>
-				<EditIcon size="size-4" />
-			</button>
+			{onRename && (
+				<button
+					type="button"
+					aria-label={`Rename ${list.title}`}
+					title={`Rename ${list.title}`}
+					onClick={onRename}
+					disabled={isBusy}
+					className="btn btn-square btn-outline shrink-0"
+				>
+					<EditIcon size="size-4" />
+				</button>
+			)}
 
-			{canDelete && (
+			{canDelete && onDelete && (
 				<button
 					type="button"
 					aria-label={`Delete ${list.title}`}
@@ -157,8 +159,8 @@ function DeleteListConfirmation({
 			</h3>
 
 			<p className="text-sm text-error">
-				This will permanently delete this shopping list. This action cannot be
-				undone.
+				This will permanently delete this shopping list and all its grocery
+				items. This action cannot be undone.
 			</p>
 
 			<div className="grid grid-cols-2 gap-2">
@@ -191,6 +193,7 @@ export default function ListManager({
 	onCreateList,
 	onRenameList,
 	onDeleteList,
+	canManageLists = false,
 	toasts,
 }) {
 	const modalRef = useRef(null);
@@ -207,6 +210,7 @@ export default function ListManager({
 	const isBusy = pendingAction !== null;
 
 	const hasMultipleLists = lists.length > 1;
+	const canDeleteLists = canManageLists && hasMultipleLists;
 
 	const resetListAction = () => {
 		setListAction(null);
@@ -236,7 +240,7 @@ export default function ListManager({
 	};
 
 	const startRename = (list) => {
-		if (isBusy) return;
+		if (isBusy || !canManageLists) return;
 
 		setRenameTitle(list.title);
 
@@ -247,7 +251,7 @@ export default function ListManager({
 	};
 
 	const startDelete = (listId) => {
-		if (isBusy || !hasMultipleLists) return;
+		if (isBusy || !canDeleteLists) return;
 
 		setRenameTitle("");
 
@@ -262,7 +266,7 @@ export default function ListManager({
 
 		const trimmedTitle = newListTitle.trim();
 
-		if (!trimmedTitle || isBusy) return;
+		if (!canManageLists || !trimmedTitle || isBusy) return;
 
 		setPendingAction("create");
 
@@ -284,7 +288,12 @@ export default function ListManager({
 
 		const trimmedTitle = renameTitle.trim();
 
-		if (isBusy || !trimmedTitle || trimmedTitle === list.title.trim()) {
+		if (
+			!canManageLists ||
+			isBusy ||
+			!trimmedTitle ||
+			trimmedTitle === list.title.trim()
+		) {
 			return;
 		}
 
@@ -304,7 +313,7 @@ export default function ListManager({
 	const handleDelete = async (listId) => {
 		if (
 			isBusy ||
-			!hasMultipleLists ||
+			!canDeleteLists ||
 			listAction?.type !== "delete" ||
 			listAction.listId !== listId ||
 			!lists.some((list) => list.id === listId)
@@ -338,7 +347,7 @@ export default function ListManager({
 				className="btn btn-lg lg:btn-md btn-soft h-auto px-4 py-2"
 				onClick={openModal}
 			>
-				Manage my Lists
+				{canManageLists ? "Manage my Lists" : "Switch List"}
 			</button>
 
 			<dialog
@@ -356,7 +365,9 @@ export default function ListManager({
 				<div className="modal-box flex w-full max-w-none flex-col p-0 text-left sm:max-w-md">
 					<header className="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 bg-base-200 px-4 py-3">
 						<h2 id={titleId} className="text-lg font-bold">
-							Manage Shopping Lists
+							{canManageLists
+								? "Manage Shopping Lists"
+								: "Select Shopping List"}
 						</h2>
 
 						<form method="dialog">
@@ -379,13 +390,14 @@ export default function ListManager({
 									const isActive = list.id === activeListId;
 
 									const isEditingThisList =
+										canManageLists &&
 										listAction?.type === "rename" &&
 										listAction.listId === list.id;
 
 									const isDeletingThisList =
+										canDeleteLists &&
 										listAction?.type === "delete" &&
-										listAction.listId === list.id &&
-										hasMultipleLists;
+										listAction.listId === list.id;
 
 									return (
 										<li
@@ -422,10 +434,16 @@ export default function ListManager({
 													list={list}
 													isActive={isActive}
 													isBusy={isBusy}
-													canDelete={hasMultipleLists}
+													canDelete={canDeleteLists}
 													onSelect={() => handleSelectList(list.id)}
-													onRename={() => startRename(list)}
-													onDelete={() => startDelete(list.id)}
+													onRename={
+														canManageLists ? () => startRename(list) : undefined
+													}
+													onDelete={
+														canDeleteLists
+															? () => startDelete(list.id)
+															: undefined
+													}
 												/>
 											)}
 										</li>
@@ -434,19 +452,21 @@ export default function ListManager({
 							</ul>
 						</section>
 
-						<div className="border-t border-base-300 pt-4">
-							<ListNameForm
-								label="Create a New List"
-								value={newListTitle}
-								onChange={setNewListTitle}
-								onSubmit={handleCreate}
-								placeholder="Costco run"
-								submitLabel="Create"
-								pendingLabel="Creating list"
-								isPending={isCreating}
-								isBusy={isBusy}
-							/>
-						</div>
+						{canManageLists && (
+							<div className="border-t border-base-300 pt-4">
+								<ListNameForm
+									label="Create a New List"
+									value={newListTitle}
+									onChange={setNewListTitle}
+									onSubmit={handleCreate}
+									placeholder="Costco run"
+									submitLabel="Create"
+									pendingLabel="Creating list"
+									isPending={isCreating}
+									isBusy={isBusy}
+								/>
+							</div>
+						)}
 
 						<Toast toasts={toasts} inline />
 					</div>

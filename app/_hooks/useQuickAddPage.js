@@ -118,42 +118,26 @@ export function useQuickAddPage({
 
 	const handleAddItem = async (item) => {
 		try {
-			const result = await addQuickAddItem(supabase, item);
+			const { action, ...savedItem } = await addQuickAddItem(supabase, item);
 
-			if (result.action === "updated") {
-				updateQuickAddItems((prevItems) =>
-					prevItems.map((currentItem) =>
-						currentItem.id === result.id
-							? {
-									...currentItem,
-									quantity: result.quantity,
-									note: result.note ?? currentItem.note ?? "",
-								}
-							: currentItem,
-					),
+			updateQuickAddItems((prevItems) => {
+				const alreadyExists = prevItems.some(
+					(currentItem) => currentItem.id === savedItem.id,
 				);
 
-				notify({
-					title: "Quick add updated",
-					message: `${item.name} is now quantity ${result.quantity}.`,
-					type: "success",
-				});
-
-				return true;
-			}
-
-			const newItem = {
-				...item,
-				id: result.id,
-				quantity: result.quantity,
-				note: result.note ?? item.note ?? "",
-			};
-
-			updateQuickAddItems((prevItems) => [...prevItems, newItem]);
+				return alreadyExists
+					? prevItems.map((currentItem) =>
+							currentItem.id === savedItem.id ? savedItem : currentItem,
+						)
+					: [...prevItems, savedItem];
+			});
 
 			notify({
-				title: "Quick add saved",
-				message: `${item.name} was added to your quick adds.`,
+				title: action === "updated" ? "Quick add updated" : "Quick add saved",
+				message:
+					action === "updated"
+						? `${savedItem.name} is now quantity ${savedItem.quantity}.`
+						: `${savedItem.name} was added to your quick adds.`,
 				type: "success",
 			});
 

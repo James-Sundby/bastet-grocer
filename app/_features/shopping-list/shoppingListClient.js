@@ -1,11 +1,14 @@
 "use client";
 
+import { useAuth } from "@clerk/nextjs";
 import { useState } from "react";
 import { useActiveGroceryList } from "@/app/_hooks/useActiveGroceryList";
 import { useItemCategoryPreferences } from "@/app/_hooks/useItemCategoryPreferences";
 import { useShoppingListPage } from "@/app/_hooks/useShoppingListPage";
 import { useSupabaseClient } from "@/app/_hooks/useSupabaseClient";
+import { getHouseholdPermissions } from "@/app/_utils/householdPermissions";
 import { GroceryPageSkeleton } from "@/app/components/atoms/skeletons";
+
 import Toast from "@/app/components/atoms/toast";
 import ConfirmModal from "@/app/components/molecules/confirmModal";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
@@ -22,6 +25,12 @@ export default function ShoppingListClient({
 }) {
 	const supabase = useSupabaseClient();
 
+	const { isLoaded, orgId: currentOrgId, orgRole } = useAuth();
+
+	const permissions = getHouseholdPermissions(
+		isLoaded && currentOrgId === orgId ? orgRole : null,
+	);
+
 	const [toasts, setToasts] = useState([]);
 	const [confirmModal, setConfirmModal] = useState(null);
 	const [isConfirming, setIsConfirming] = useState(false);
@@ -30,6 +39,7 @@ export default function ShoppingListClient({
 		useItemCategoryPreferences({
 			supabase,
 			orgId,
+			canManageCategoryPreferences: permissions.canManageCategoryPreferences,
 		});
 
 	const {
@@ -51,6 +61,7 @@ export default function ShoppingListClient({
 		initialActiveListId,
 		listPath: "/shopping-list",
 		setToasts,
+		canManageLists: permissions.canManageLists,
 	});
 
 	const shoppingList = useShoppingListPage({
@@ -61,20 +72,23 @@ export default function ShoppingListClient({
 		initialItems,
 		setToasts,
 		rememberCategoryPreference,
+		canDeleteItems: permissions.canDeleteItems,
 	});
 
 	const listManagerProps = {
 		lists,
-		activeList,
 		activeListId,
 		onSelectList: handleSelectList,
 		onCreateList: handleCreateList,
 		onRenameList: handleRenameList,
 		onDeleteList: handleDeleteList,
+		canManageLists: permissions.canManageLists,
 		toasts,
 	};
 
 	const requestDeleteAll = () => {
+		if (!permissions.canDeleteItems) return;
+
 		setConfirmModal({
 			type: "delete-all",
 			title: "Delete all items?",
@@ -84,6 +98,8 @@ export default function ShoppingListClient({
 	};
 
 	const requestClearCompleted = () => {
+		if (!permissions.canDeleteItems) return;
+
 		setConfirmModal({
 			type: "clear-completed",
 			title: "Clear checked items?",
@@ -95,7 +111,7 @@ export default function ShoppingListClient({
 	};
 
 	const handleConfirmAction = async () => {
-		if (!confirmModal) {
+		if (!confirmModal || !permissions.canDeleteItems) {
 			return;
 		}
 
@@ -156,6 +172,7 @@ export default function ShoppingListClient({
 						rememberCategoryPreference={rememberCategoryPreference}
 						onRequestClearCompleted={requestClearCompleted}
 						onRequestDeleteAll={requestDeleteAll}
+						canDeleteItems={permissions.canDeleteItems}
 						toasts={toasts}
 					/>
 				</div>
@@ -170,12 +187,13 @@ export default function ShoppingListClient({
 						rememberCategoryPreference={rememberCategoryPreference}
 						onRequestClearCompleted={requestClearCompleted}
 						onRequestDeleteAll={requestDeleteAll}
+						canDeleteItems={permissions.canDeleteItems}
 					/>
 				</div>
 			</GroceryPageShell>
 
 			<ConfirmModal
-				isOpen={Boolean(confirmModal)}
+				isOpen={Boolean(confirmModal) && permissions.canDeleteItems}
 				title={confirmModal?.title}
 				message={confirmModal?.message}
 				confirmLabel={confirmModal?.confirmLabel}
@@ -188,6 +206,7 @@ export default function ShoppingListClient({
 				}}
 				isLoading={isConfirming}
 				variant="error"
+				toasts={toasts}
 			/>
 
 			<Toast toasts={toasts} />

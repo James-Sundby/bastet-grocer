@@ -4,7 +4,6 @@ import { useState } from "react";
 import ClearCompletedButton from "@/app/components/atoms/clearCompletedButton";
 import DeleteAllButton from "@/app/components/atoms/deleteAllButton";
 import MobileAddItemModal from "@/app/components/molecules/mobileAddItemModal";
-import MobileNewItemForm from "@/app/components/molecules/mobileNewItemForm";
 import ItemList from "@/app/components/organisms/itemList";
 import ListManager from "@/app/components/organisms/listManager";
 import ShoppingListHeader from "@/app/components/organisms/shoppingListHeader";
@@ -18,6 +17,7 @@ export default function MobileShoppingListView({
 	rememberCategoryPreference,
 	onRequestClearCompleted,
 	onRequestDeleteAll,
+	canDeleteItems = false,
 	toasts,
 }) {
 	const [isShoppingMode, setIsShoppingMode] = useState(false);
@@ -27,9 +27,13 @@ export default function MobileShoppingListView({
 		listManagerProps.onSelectList(listId);
 	};
 
-	const listManager = !isShoppingMode ? (
-		<ListManager {...listManagerProps} onSelectList={handleSelectList} />
-	) : null;
+	const showListManager =
+		listManagerProps.canManageLists || listManagerProps.lists.length > 1;
+
+	const listManager =
+		!isShoppingMode && showListManager ? (
+			<ListManager {...listManagerProps} onSelectList={handleSelectList} />
+		) : null;
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -56,14 +60,14 @@ export default function MobileShoppingListView({
 			<ItemList
 				items={shoppingList.items}
 				variant={isShoppingMode ? "shopping" : "list"}
-				onDelete={shoppingList.handleRemoveItem}
+				onDelete={canDeleteItems ? shoppingList.handleRemoveItem : undefined}
 				onStatusChange={shoppingList.handleItemStatusChange}
 				onIncrement={shoppingList.handleChangeQuantity}
 				onDecrement={shoppingList.handleChangeQuantity}
 				onUpdate={shoppingList.handleUpdateItem}
 			/>
 
-			{shoppingList.showActionGroup && (
+			{canDeleteItems && shoppingList.showActionGroup && (
 				<div className="mt-auto w-full max-w-xl pt-8">
 					{shoppingList.hasCompletedItems ? (
 						<div className="grid grid-cols-2 gap-3">

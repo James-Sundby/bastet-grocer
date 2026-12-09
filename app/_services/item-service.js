@@ -10,6 +10,16 @@ function normalizeItem(item) {
 		throw new Error("Item name is required.");
 	}
 
+	if (name.length > 50) {
+		throw new Error("Item name must be 50 characters or less.");
+	}
+
+	const note = item.note?.trim() ?? "";
+
+	if (note.length > 120) {
+		throw new Error("Note must be 120 characters or less.");
+	}
+
 	const quantity = Number(item.quantity);
 
 	if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
@@ -31,7 +41,7 @@ function normalizeItem(item) {
 		name_key: normalizeItemNameKey(name),
 		quantity,
 		category,
-		note: item.note?.trim() ?? "",
+		note,
 		completed: Boolean(item.completed),
 	};
 }
@@ -109,13 +119,18 @@ export async function removeItem(supabase, itemId) {
 		throw new Error("Item ID is required.");
 	}
 
-	const { error } = await supabase.from("items").delete().eq("id", itemId);
+	const { data, error } = await supabase
+		.from("items")
+		.delete()
+		.eq("id", itemId)
+		.select("id")
+		.single();
 
 	if (error) {
 		throw error;
 	}
 
-	return itemId;
+	return data.id;
 }
 
 export async function updateItemStatus(supabase, itemId, completed) {
@@ -127,7 +142,6 @@ export async function updateItemStatus(supabase, itemId, completed) {
 		.from("items")
 		.update({
 			completed,
-			updated_at: new Date().toISOString(),
 		})
 		.eq("id", itemId)
 		.select("id, completed, updated_at")
@@ -149,10 +163,20 @@ export async function clearShoppingList(supabase, listId) {
 		throw new Error("List ID is required.");
 	}
 
-	const { error } = await supabase.from("items").delete().eq("list_id", listId);
+	const { data, error } = await supabase
+		.from("items")
+		.delete()
+		.eq("list_id", listId)
+		.select("id");
 
 	if (error) {
 		throw error;
+	}
+
+	if (!data?.length) {
+		throw new Error(
+			"No items were removed. Refresh your shopping list and try again.",
+		);
 	}
 
 	return true;
@@ -222,7 +246,6 @@ export async function updateItem(supabase, itemId, item, expectedUpdatedAt) {
 			quantity: normalizedItem.quantity,
 			category: normalizedItem.category,
 			note: normalizedItem.note,
-			updated_at: new Date().toISOString(),
 		})
 		.eq("id", itemId)
 		.eq("updated_at", expectedUpdatedAt)

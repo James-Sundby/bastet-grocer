@@ -1,3 +1,5 @@
+const LIST_COLUMNS = "id, title, created_at, updated_at";
+
 function normalizeListTitle(title) {
 	const cleanTitle = title?.trim();
 
@@ -24,7 +26,7 @@ function mapListRow(row) {
 export async function getLists(supabase) {
 	const { data, error } = await supabase
 		.from("lists")
-		.select("id, title, created_at, updated_at")
+		.select(LIST_COLUMNS)
 		.order("created_at", { ascending: true });
 
 	if (error) {
@@ -47,7 +49,7 @@ export async function createList(supabase, orgId, title = "Shopping List") {
 			org_id: orgId,
 			title: cleanTitle,
 		})
-		.select("id, title, created_at, updated_at")
+		.select(LIST_COLUMNS)
 		.single();
 
 	if (error) {
@@ -68,10 +70,9 @@ export async function renameList(supabase, listId, title) {
 		.from("lists")
 		.update({
 			title: cleanTitle,
-			updated_at: new Date().toISOString(),
 		})
 		.eq("id", listId)
-		.select("id, title, created_at, updated_at")
+		.select(LIST_COLUMNS)
 		.single();
 
 	if (error) {
@@ -86,11 +87,27 @@ export async function deleteList(supabase, listId) {
 		throw new Error("List ID is required.");
 	}
 
-	const { error } = await supabase.from("lists").delete().eq("id", listId);
+	const { data, error } = await supabase.rpc("delete_grocery_list", {
+		p_list_id: listId,
+	});
 
 	if (error) {
 		throw error;
 	}
 
-	return listId;
+	if (!data) {
+		throw new Error("Shopping list could not be deleted.");
+	}
+
+	return data;
+}
+
+export async function ensureDefaultList(supabase) {
+	const { data, error } = await supabase.rpc("ensure_default_list").single();
+
+	if (error) {
+		throw error;
+	}
+
+	return mapListRow(data);
 }

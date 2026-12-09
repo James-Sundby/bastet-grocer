@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	createList,
 	deleteList,
+	ensureDefaultList,
 	getLists,
 	renameList,
 } from "../_services/list-service";
@@ -22,6 +23,7 @@ export function useActiveGroceryList({
 	initialActiveListId = null,
 	listPath = "/shopping-list",
 	setToasts,
+	canManageLists = false,
 }) {
 	const router = useRouter();
 	const requestedListIdRef = useRef(requestedListId);
@@ -114,33 +116,35 @@ export function useActiveGroceryList({
 					return;
 				}
 
-				if (loadedLists.length === 0) {
-					const newList = await createList(supabase, orgId, "Shopping List");
+				let availableLists = loadedLists;
+
+				if (availableLists.length === 0) {
+					await ensureDefaultList(supabase);
 
 					if (!isCurrent) {
 						return;
 					}
 
-					setListState({
-						status: "success",
-						queryKey: listQueryKey,
-						lists: [newList],
-						activeListId: newList.id,
-						errorMessage: null,
-					});
+					availableLists = await getLists(supabase);
 
-					return;
+					if (!isCurrent) {
+						return;
+					}
 				}
 
-				const requestedList = loadedLists.find(
+				if (availableLists.length === 0) {
+					throw new Error("No household shopping lists are available.");
+				}
+
+				const requestedList = availableLists.find(
 					(list) => list.id === requestedListIdRef.current,
 				);
 
 				setListState({
 					status: "success",
 					queryKey: listQueryKey,
-					lists: loadedLists,
-					activeListId: requestedList?.id ?? loadedLists[0].id,
+					lists: availableLists,
+					activeListId: requestedList?.id ?? availableLists[0].id,
 					errorMessage: null,
 				});
 			})
@@ -265,7 +269,23 @@ export function useActiveGroceryList({
 		router.replace(buildListUrl(listPath, listId));
 	};
 
+	const requireListManagement = () => {
+		if (canManageLists) {
+			return true;
+		}
+
+		notify({
+			title: "Administrator access required",
+			message: "Only household administrators can manage shopping lists.",
+			type: "warning",
+		});
+
+		return false;
+	};
+
 	const handleCreateList = async (title) => {
+		if (!requireListManagement()) return null;
+
 		if (!orgId) {
 			notify({
 				title: "No household selected",
@@ -316,6 +336,8 @@ export function useActiveGroceryList({
 	};
 
 	const handleRenameList = async (listId, title) => {
+		if (!requireListManagement()) return null;
+
 		try {
 			const renamedList = await renameList(supabase, listId, title);
 
@@ -355,6 +377,8 @@ export function useActiveGroceryList({
 	};
 
 	const handleDeleteList = async (listId) => {
+		if (!requireListManagement()) return null;
+
 		if (lists.length <= 1) {
 			notify({
 				title: "Can't delete only list",

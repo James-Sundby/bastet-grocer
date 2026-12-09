@@ -1,10 +1,12 @@
 "use client";
 
+import { useAuth } from "@clerk/nextjs";
 import { useState } from "react";
 import { useActiveGroceryList } from "@/app/_hooks/useActiveGroceryList";
 import { useItemCategoryPreferences } from "@/app/_hooks/useItemCategoryPreferences";
 import { useQuickAddPage } from "@/app/_hooks/useQuickAddPage";
 import { useSupabaseClient } from "@/app/_hooks/useSupabaseClient";
+import { getHouseholdPermissions } from "@/app/_utils/householdPermissions";
 import { GroceryPageSkeleton } from "@/app/components/atoms/skeletons";
 import Toast from "@/app/components/atoms/toast";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
@@ -22,6 +24,12 @@ export default function QuickAddClient({
 }) {
 	const supabase = useSupabaseClient();
 
+	const { isLoaded, orgId: currentOrgId, orgRole } = useAuth();
+
+	const permissions = getHouseholdPermissions(
+		isLoaded && currentOrgId === orgId ? orgRole : null,
+	);
+
 	const [toasts, setToasts] = useState([]);
 
 	const {
@@ -37,6 +45,7 @@ export default function QuickAddClient({
 		initialLists,
 		initialActiveListId,
 		listPath: "/quick-add",
+		canManageLists: permissions.canManageLists,
 		setToasts,
 	});
 
@@ -44,6 +53,7 @@ export default function QuickAddClient({
 		useItemCategoryPreferences({
 			supabase,
 			orgId,
+			canManageCategoryPreferences: permissions.canManageCategoryPreferences,
 		});
 
 	const quickAdds = useQuickAddPage({

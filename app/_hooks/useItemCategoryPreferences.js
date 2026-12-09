@@ -12,7 +12,11 @@ import {
 	isValidItemCategory,
 } from "@/app/_utils/itemCategory";
 
-export function useItemCategoryPreferences({ supabase, orgId }) {
+export function useItemCategoryPreferences({
+	supabase,
+	orgId,
+	canManageCategoryPreferences = false,
+}) {
 	const [preferenceState, setPreferenceState] = useState({
 		status: "idle",
 		queryKey: null,
@@ -80,6 +84,10 @@ export function useItemCategoryPreferences({ supabase, orgId }) {
 
 	const rememberCategory = useCallback(
 		async ({ name, category, wasManuallySelected = false, force = false }) => {
+			if (!canManageCategoryPreferences) {
+				return false;
+			}
+
 			if (!orgId || !name?.trim() || !isValidItemCategory(category)) {
 				return false;
 			}
@@ -128,7 +136,7 @@ export function useItemCategoryPreferences({ supabase, orgId }) {
 				return false;
 			}
 		},
-		[supabase, orgId, queryKey, preferenceMap],
+		[supabase, orgId, queryKey, preferenceMap, canManageCategoryPreferences],
 	);
 
 	const status = !queryKey
