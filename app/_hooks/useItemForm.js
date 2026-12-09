@@ -6,7 +6,8 @@ import {
 	getItemFormValue,
 	resetSubmittedDraft,
 	resolveDraftCategory,
-} from "../_utils/itemForm";
+} from "@/app/_utils/itemForm";
+import { ITEM_LIMITS } from "@/app/constants/limits";
 
 export function useItemForm({
 	item = null,
@@ -30,8 +31,11 @@ export function useItemForm({
 		setDraft((current) => ({
 			...current,
 			quantity: Math.min(
-				99,
-				Math.max(1, Number(current.quantity || 1) + delta),
+				ITEM_LIMITS.maxQuantity,
+				Math.max(
+					ITEM_LIMITS.minQuantity,
+					Number(current.quantity || ITEM_LIMITS.minQuantity) + delta,
+				),
 			),
 		}));
 	};

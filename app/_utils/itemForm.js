@@ -9,10 +9,15 @@ export function createItemDraft(item = null) {
 	};
 }
 
-export function resolveDraftCategory(draft, suggestCategory, isEditing = false) {
-	const suggestion = !isEditing && draft.name.trim()
-		? suggestCategory?.(draft.name) ?? null
-		: null;
+export function resolveDraftCategory(
+	draft,
+	suggestCategory,
+	isEditing = false,
+) {
+	const suggestion =
+		!isEditing && draft.name.trim()
+			? (suggestCategory?.(draft.name) ?? null)
+			: null;
 	const automaticCategory = suggestion?.category ?? "other";
 
 	return {
@@ -25,8 +30,12 @@ export function resolveDraftCategory(draft, suggestCategory, isEditing = false) 
 
 export function getItemFormValue(draft, category) {
 	try {
-		const { name, quantity, note, category: normalizedCategory } =
-			normalizeItemFields({ ...draft, category });
+		const {
+			name,
+			quantity,
+			note,
+			category: normalizedCategory,
+		} = normalizeItemFields({ ...draft, category });
 
 		return { name, quantity, category: normalizedCategory, note };
 	} catch {

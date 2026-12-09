@@ -1,5 +1,5 @@
-import Landing from "./components/organisms/landing";
+import LandingPage from "./components/views/landingPage";
 
 export default function Home() {
-	return <Landing />;
+	return <LandingPage />;
 }

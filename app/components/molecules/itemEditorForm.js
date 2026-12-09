@@ -3,10 +3,9 @@
 import { useState } from "react";
 
 import { useItemForm } from "@/app/_hooks/useItemForm";
-import ItemFields from "../molecules/itemFields";
-import { CancelIcon, PlusIcon, SaveIcon, TrashIcon } from "../atoms/icons";
+import ItemFields from "./itemFields";
 
-export default function ItemEditor({
+export default function ItemEditorForm({
 	item = null,
 	copy,
 	onAddItem,
@@ -17,7 +16,11 @@ export default function ItemEditor({
 	rememberCategoryPreference,
 }) {
 	const isEditing = Boolean(item);
-	const form = useItemForm({ item, suggestCategory, rememberCategoryPreference });
+	const form = useItemForm({
+		item,
+		suggestCategory,
+		rememberCategoryPreference,
+	});
 	const [isDeleting, setIsDeleting] = useState(false);
 	const isSaving = form.isSubmitting;
 	const isBusy = isSaving || isDeleting;
@@ -27,7 +30,9 @@ export default function ItemEditor({
 		if (isBusy) return;
 
 		const succeeded = await form.submit((value, expectedUpdatedAt) =>
-			isEditing ? onUpdateItem(item.id, value, expectedUpdatedAt) : onAddItem(value),
+			isEditing
+				? onUpdateItem(item.id, value, expectedUpdatedAt)
+				: onAddItem(value),
 		);
 
 		if (isEditing && succeeded) onCancelEdit();
@@ -56,13 +61,13 @@ export default function ItemEditor({
 
 	return (
 		<>
-			<form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-				<div>
+			<form className="flex min-w-0 flex-col gap-3" onSubmit={handleSubmit}>
+				<div className="flex flex-col gap-1">
 					<h2 className="text-xl font-bold">
 						{isEditing ? copy.editTitle : copy.addTitle}
 					</h2>
 
-					<p className="mt-1 text-sm text-base-content/60">
+					<p className="text-sm text-base-content/60">
 						{isEditing ? copy.editDescription : copy.addDescription}
 					</p>
 				</div>
@@ -77,52 +82,46 @@ export default function ItemEditor({
 				/>
 
 				{isEditing ? (
-					<div className="grid grid-cols-2 gap-2">
+					<div className="grid grid-cols-2 gap-2 border-t border-base-300 pt-3">
 						<button
 							type="button"
-							className="btn btn-outline h-auto px-4 py-2"
+							className="btn btn-outline btn-neutral h-auto min-h-10 min-w-0 px-3 py-2 whitespace-normal"
 							onClick={onCancelEdit}
 							disabled={isBusy}
 						>
 							Cancel
-							<CancelIcon size="size-4" />
 						</button>
 
 						<button
 							type="submit"
-							className="btn btn-primary h-auto px-4 py-2"
+							className="btn btn-primary h-auto min-h-10 min-w-0 px-3 py-2 whitespace-normal"
 							disabled={isBusy || !form.canSubmit}
 						>
 							{isSaving ? copy.editSavingLabel : copy.editSubmitLabel}
-							<SaveIcon size="size-4" className="-translate-y-px" />
 						</button>
 					</div>
 				) : (
 					<button
 						type="submit"
-						className="btn btn-primary h-auto w-full px-4 py-2"
+						className="btn btn-primary h-auto min-h-10 w-full px-3 py-2 whitespace-normal"
 						disabled={isBusy || !form.canSubmit}
 					>
 						{isSaving ? copy.addSavingLabel : copy.addSubmitLabel}
-						<PlusIcon size="size-4" className="-translate-y-px" />
 					</button>
 				)}
 			</form>
 
 			{isEditing && onDeleteItem && (
-				<div className="border-t border-base-300 pt-5">
-					<p className="mb-2 text-sm font-bold text-error">
-						{copy.deleteTitle}
-					</p>
+				<div className="flex flex-col gap-2 border-t border-base-300 pt-4">
+					<p className="text-sm font-bold text-error">{copy.deleteTitle}</p>
 
 					<button
 						type="button"
-						className="btn btn-error btn-outline h-auto w-full px-4 py-2"
+						className="btn btn-error btn-outline h-auto min-h-10 w-full px-3 py-2 wrap-break-word whitespace-normal"
 						onClick={handleDelete}
 						disabled={isBusy}
 					>
 						{isDeleting ? copy.deletingLabel : `Delete ${item.name}`}
-						<TrashIcon size="size-4" className="-translate-y-px" />
 					</button>
 				</div>
 			)}

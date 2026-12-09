@@ -4,7 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import Toast from "../atoms/toast";
 import ModalHeader from "./modalHeader";
 
-export default function ConfirmModal({
+export default function ConfirmationModal({
 	isOpen,
 	title,
 	message,
@@ -50,7 +50,7 @@ export default function ConfirmModal({
 				requestClose();
 			}}
 		>
-			<div className="modal-box flex w-full max-w-md flex-col border border-base-300 bg-base-100 p-0">
+			<div className="modal-box flex w-[calc(100%_-_2rem)] max-w-md flex-col border border-base-300 bg-base-100 p-0 md:w-[calc(100%_-_4rem)]">
 				<ModalHeader titleId={titleId} title={title} />
 				<div className="flex flex-col gap-4 p-4">
 					<p id={messageId} className="text-sm text-base-content/75">
@@ -59,7 +59,7 @@ export default function ConfirmModal({
 					<div className="grid grid-cols-2 gap-2">
 						<button
 							type="button"
-							className="btn btn-outline h-auto px-4 py-2"
+							className="btn btn-outline btn-neutral h-auto min-h-10 min-w-0 px-3 py-2 whitespace-normal"
 							onClick={requestClose}
 							disabled={isLoading}
 						>
@@ -67,7 +67,7 @@ export default function ConfirmModal({
 						</button>
 						<button
 							type="button"
-							className={`btn ${confirmButtonClass} h-auto px-4 py-2`}
+							className={`btn ${confirmButtonClass} h-auto min-h-10 min-w-0 px-3 py-2 whitespace-normal`}
 							onClick={onConfirm}
 							disabled={isLoading}
 						>
@@ -79,7 +79,12 @@ export default function ConfirmModal({
 			</div>
 
 			<form method="dialog" className="modal-backdrop">
-				<button type="button" aria-label="Close confirmation" onClick={requestClose} disabled={isLoading}>
+				<button
+					type="button"
+					aria-label="Close confirmation"
+					onClick={requestClose}
+					disabled={isLoading}
+				>
 					Close
 				</button>
 			</form>

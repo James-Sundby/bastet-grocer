@@ -3,10 +3,10 @@
 import { useState } from "react";
 import ClearCompletedButton from "@/app/components/atoms/clearCompletedButton";
 import DeleteAllButton from "@/app/components/atoms/deleteAllButton";
-import MobileAddItemModal from "@/app/components/molecules/mobileAddItemModal";
-import ItemList from "@/app/components/organisms/itemList";
-import ListManager from "@/app/components/organisms/listManager";
+import ItemList from "@/app/components/organisms/itemCardList";
+import MobileAddItemModal from "@/app/components/organisms/rapidItemModal";
 import ShoppingListHeader from "@/app/components/organisms/shoppingListHeader";
+import ListManager from "@/app/components/organisms/shoppingListManager";
 
 export default function MobileShoppingListView({
 	activeList,
@@ -68,9 +68,9 @@ export default function MobileShoppingListView({
 			/>
 
 			{canDeleteItems && shoppingList.showActionGroup && (
-				<div className="mt-auto w-full max-w-xl pt-8">
+				<div className="w-full border-t border-base-300 pt-4">
 					{shoppingList.hasCompletedItems ? (
-						<div className="grid grid-cols-2 gap-3">
+						<div className="grid grid-cols-2 gap-2">
 							<ClearCompletedButton
 								onClearCompleted={onRequestClearCompleted}
 								count={shoppingList.completedCount}

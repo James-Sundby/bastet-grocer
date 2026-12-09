@@ -1,3 +1,5 @@
+import { LIST_LIMITS } from "@/app/constants/limits";
+
 const LIST_COLUMNS = "id, title, created_at, updated_at";
 
 function normalizeListTitle(title) {
@@ -7,7 +9,7 @@ function normalizeListTitle(title) {
 		throw new Error("List title is required.");
 	}
 
-	if (cleanTitle.length > 50) {
+	if (cleanTitle.length > LIST_LIMITS.titleMaxLength) {
 		throw new Error("List title must be 50 characters or less.");
 	}
 

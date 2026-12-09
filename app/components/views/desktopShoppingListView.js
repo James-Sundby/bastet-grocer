@@ -2,14 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import {
-	ArrowRightIcon,
-	ItemsInCartIcon,
-	TrashIcon,
-} from "@/app/components/atoms/icons";
+import ClearCompletedButton from "@/app/components/atoms/clearCompletedButton";
+import DeleteAllButton from "@/app/components/atoms/deleteAllButton";
 import ItemSidebar from "@/app/components/organisms/itemSidebar";
 import ItemTable from "@/app/components/organisms/itemTable";
-import ListManager from "@/app/components/organisms/listManager";
+import ListManager from "@/app/components/organisms/shoppingListManager";
 
 const editorCopy = {
 	addTitle: "Add Item",
@@ -62,10 +59,9 @@ export default function DesktopShoppingListView({
 		<div className="grid gap-2">
 			<Link
 				href={activeListId ? `/quick-add?list=${activeListId}` : "/quick-add"}
-				className="btn btn-outline h-auto px-4 py-2"
+				className="btn btn-soft btn-neutral h-auto min-h-10 w-full px-3 py-2 whitespace-normal"
 			>
 				Go to Quick Adds
-				<ArrowRightIcon size="size-4" />
 			</Link>
 
 			{(listManagerProps.canManageLists ||
@@ -77,36 +73,23 @@ export default function DesktopShoppingListView({
 
 	const headerActions =
 		canDeleteItems && shoppingList.items.length > 0 ? (
-			<div className="flex items-center gap-2">
+			<div className="flex flex-wrap items-center gap-2">
 				{shoppingList.completedCount > 0 && (
-					<button
-						type="button"
-						className="btn btn-outline btn-secondary btn-sm h-auto px-3 py-2"
-						onClick={onRequestClearCompleted}
-					>
-						<ItemsInCartIcon size="size-4" />
-						Remove
-						{shoppingList.completedCount > 1 &&
-							` ${shoppingList.completedCount}`}{" "}
-						Checked {shoppingList.completedCount === 1 ? "Item " : "Items "}
-					</button>
+					<ClearCompletedButton
+						compact
+						count={shoppingList.completedCount}
+						onClearCompleted={onRequestClearCompleted}
+					/>
 				)}
 
 				{shoppingList.items.length > 1 && (
-					<button
-						type="button"
-						className="btn btn-error btn-outline btn-sm h-auto px-3 py-2"
-						onClick={onRequestDeleteAll}
-					>
-						<TrashIcon size="size-4" />
-						Clear Shopping List
-					</button>
+					<DeleteAllButton compact onDeleteAll={onRequestDeleteAll} />
 				)}
 			</div>
 		) : null;
 
 	return (
-		<div className="grid h-full min-h-0 grid-cols-[17rem_minmax(0,1fr)] overflow-hidden rounded-sm border border-base-300 bg-base-100 xl:grid-cols-[20rem_minmax(0,1fr)]">
+		<div className="grid h-full min-h-0 min-w-0 grid-cols-[17rem_minmax(0,1fr)] overflow-hidden rounded-box border border-base-300 bg-base-100 xl:grid-cols-[20rem_minmax(0,1fr)]">
 			<ItemSidebar
 				selectedItem={selectedItem}
 				copy={editorCopy}

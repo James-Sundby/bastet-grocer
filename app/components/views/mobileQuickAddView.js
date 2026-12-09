@@ -1,8 +1,8 @@
 "use client";
 
-import NewItemForm from "@/app/components/molecules/newItemForm";
-import ItemList from "@/app/components/organisms/itemList";
+import ItemList from "@/app/components/organisms/itemCardList";
 import QuickAddHeader from "@/app/components/organisms/quickAddHeader";
+import MobileAddItemModal from "@/app/components/organisms/rapidItemModal";
 
 export default function MobileQuickAddView({
 	activeList,
@@ -10,27 +10,30 @@ export default function MobileQuickAddView({
 	quickAdds,
 	suggestCategory,
 	rememberCategoryPreference,
+	toasts,
 }) {
 	return (
-		<>
+		<div className="flex flex-col gap-4">
 			<QuickAddHeader activeListId={activeListId} activeList={activeList} />
 
-			<NewItemForm
+			<MobileAddItemModal
 				onAddItem={quickAdds.handleAddItem}
 				isQuickAdd
 				suggestCategory={suggestCategory}
 				rememberCategoryPreference={rememberCategoryPreference}
+				toasts={toasts}
 			/>
 
 			<ItemList
 				items={quickAdds.items}
 				variant="quick-add"
 				onDelete={quickAdds.handleRemoveItem}
-				onAdd={quickAdds.handleAddToShoppingList}
+				onAdd={activeListId ? quickAdds.handleAddToShoppingList : undefined}
+				targetListTitle={activeList?.title}
 				onIncrement={quickAdds.handleChangeQuantity}
 				onDecrement={quickAdds.handleChangeQuantity}
 				onUpdate={quickAdds.handleUpdateQuickAddItem}
 			/>
-		</>
+		</div>
 	);
 }

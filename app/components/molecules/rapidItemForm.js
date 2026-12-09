@@ -1,18 +1,15 @@
 "use client";
 
 import { useId, useState } from "react";
-import {
-	CloseIcon,
-	EditIcon,
-	MinusIcon,
-	PlusIcon,
-} from "@/app/components/atoms/icons";
 import { useItemForm } from "@/app/_hooks/useItemForm";
 import { getCategory } from "@/app/constants/categories";
+import { ITEM_LIMITS } from "@/app/constants/limits";
 import { ItemCategoryField, ItemNoteField } from "./itemFields";
+import QuantityStepper from "./quantityStepper";
 
-export default function MobileNewItemForm({
+export default function RapidItemForm({
 	onAddItem,
+	isQuickAdd = false,
 	suggestCategory,
 	rememberCategoryPreference,
 }) {
@@ -33,20 +30,25 @@ export default function MobileNewItemForm({
 	} = useItemForm({ suggestCategory, rememberCategoryPreference });
 
 	const categoryLabel = getCategory(category).label;
+	const submitLabel = isQuickAdd ? "Save" : "Add";
+	const submitAriaLabel = isQuickAdd ? "Save Quick Add" : "Add item";
+	const pendingAriaLabel = isQuickAdd ? "Saving Quick Add" : "Adding item";
 
 	const handleSubmit = async (event) => {
 		event.preventDefault();
-		await submit((item) => onAddItem({ ...item, completed: false }));
+		await submit((item) =>
+			onAddItem(isQuickAdd ? item : { ...item, completed: false }),
+		);
 	};
 
 	return (
-		<form onSubmit={handleSubmit} className="flex flex-col gap-2">
+		<form onSubmit={handleSubmit} className="flex flex-col gap-3">
 			<div className="flex items-center gap-2">
 				<input
 					type="text"
-					maxLength={50}
+					maxLength={ITEM_LIMITS.nameMaxLength}
 					aria-label="Item name"
-					placeholder="Add an item..."
+					placeholder={isQuickAdd ? "Save an item..." : "Add an item..."}
 					value={draft.name}
 					onChange={(event) => updateDraft("name", event.target.value)}
 					inputMode="text"
@@ -54,12 +56,12 @@ export default function MobileNewItemForm({
 					autoComplete="off"
 					autoCapitalize="sentences"
 					required
-					className="input min-w-0 flex-1 text-base"
+					className="input w-full min-w-0 flex-1 text-base"
 				/>
 
 				<button
 					type="submit"
-					aria-label={isSubmitting ? "Adding item" : "Add item"}
+					aria-label={isSubmitting ? pendingAriaLabel : submitAriaLabel}
 					disabled={isSubmitting || !canSubmit}
 					className="btn btn-primary w-20 shrink-0"
 				>
@@ -69,13 +71,13 @@ export default function MobileNewItemForm({
 							className="loading loading-spinner loading-sm"
 						/>
 					) : (
-						"Add"
+						submitLabel
 					)}
 				</button>
 			</div>
 
 			<div className="flex items-center justify-between gap-2">
-				<span className="text-sm text-base-content/70">
+				<span className="min-w-0 wrap-break-word text-sm text-base-content/70">
 					Qty: {draft.quantity}
 					{" · "}
 					{draft.name.trim() || !isAutomatic ? categoryLabel : "Auto category"}
@@ -84,18 +86,14 @@ export default function MobileNewItemForm({
 
 				<button
 					type="button"
-					aria-label={isExpanded ? "Hide item details" : "Edit item details"}
-					title={isExpanded ? "Hide item details" : "Edit item details"}
+					aria-label={isExpanded ? "Hide item details" : "Show item details"}
+					title={isExpanded ? "Hide item details" : "Show item details"}
 					aria-expanded={isExpanded}
 					aria-controls={isExpanded ? detailsId : undefined}
 					onClick={() => setIsExpanded((current) => !current)}
-					className="btn btn-outline btn-square shrink-0"
+					className={`btn btn-sm min-h-10 min-w-28 shrink-0 ${isExpanded ? "btn-neutral" : "btn-soft btn-neutral"}`}
 				>
-					{isExpanded ? (
-						<CloseIcon size="size-4" />
-					) : (
-						<EditIcon size="size-4" />
-					)}
+					{isExpanded ? "Hide details" : "Details"}
 				</button>
 			</div>
 
@@ -107,38 +105,16 @@ export default function MobileNewItemForm({
 				>
 					<legend className="sr-only">Item details</legend>
 
-					<div className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-3">
+					<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-start gap-3">
 						<div className="flex min-w-0 flex-col gap-1">
 							<span className="text-sm font-semibold">Quantity</span>
 
-							<div className="flex w-full gap-1">
-								<button
-									type="button"
-									aria-label="Decrease quantity"
-									disabled={draft.quantity <= 1}
-									onClick={() => changeQuantity(-1)}
-									className="btn btn-square btn-soft btn-accent"
-								>
-									<MinusIcon />
-								</button>
-
-								<div
-									aria-live="polite"
-									className="flex min-w-0 flex-1 items-center justify-center rounded-field border border-base-300 font-semibold"
-								>
-									{draft.quantity}
-								</div>
-
-								<button
-									type="button"
-									aria-label="Increase quantity"
-									disabled={draft.quantity >= 99}
-									onClick={() => changeQuantity(1)}
-									className="btn btn-square btn-soft btn-primary"
-								>
-									<PlusIcon />
-								</button>
-							</div>
+							<QuantityStepper
+								quantity={draft.quantity}
+								onDecrease={() => changeQuantity(-1)}
+								onIncrease={() => changeQuantity(1)}
+								disabled={isSubmitting}
+							/>
 						</div>
 
 						<ItemCategoryField

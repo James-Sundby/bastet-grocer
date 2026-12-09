@@ -2,11 +2,12 @@
 
 import { useId, useRef } from "react";
 import Toast from "@/app/components/atoms/toast";
-import ModalHeader from "./modalHeader";
-import MobileNewItemForm from "./mobileNewItemForm";
+import ModalHeader from "../molecules/modalHeader";
+import RapidItemForm from "../molecules/rapidItemForm";
 
-export default function MobileAddItemModal({
+export default function RapidItemModal({
 	onAddItem,
+	isQuickAdd = false,
 	suggestCategory,
 	rememberCategoryPreference,
 	toasts,
@@ -30,7 +31,7 @@ export default function MobileAddItemModal({
 				onClick={openModal}
 				className="btn btn-lg btn-primary w-full"
 			>
-				Add New Item
+				{isQuickAdd ? "Create Quick Add" : "Add Items"}
 			</button>
 
 			<dialog
@@ -40,19 +41,30 @@ export default function MobileAddItemModal({
 				data-inline-toasts={toasts ? "" : undefined}
 			>
 				<div className="modal-box flex w-full max-w-none flex-col p-0">
-					<ModalHeader titleId={titleId} title="Adding Items to Shopping List">
-						<form method="dialog">
-							<button
-								type="submit"
-								className="btn btn-neutral h-auto px-4 py-2"
-							>
+					<ModalHeader
+						titleId={titleId}
+						title={
+							isQuickAdd
+								? "Creating Quick Adds"
+								: "Adding Items to Shopping List"
+						}
+					>
+						<form method="dialog" className="shrink-0">
+							<button type="submit" className="btn btn-neutral shrink-0 px-4">
 								Done
 							</button>
 						</form>
 					</ModalHeader>
 
 					<div className="flex flex-col gap-3 p-4">
-						<MobileNewItemForm
+						{isQuickAdd && (
+							<p className="text-sm text-base-content/70">
+								Save items for future use. This does not add them to your
+								shopping list.
+							</p>
+						)}
+						<RapidItemForm
+							isQuickAdd={isQuickAdd}
 							onAddItem={onAddItem}
 							suggestCategory={suggestCategory}
 							rememberCategoryPreference={rememberCategoryPreference}

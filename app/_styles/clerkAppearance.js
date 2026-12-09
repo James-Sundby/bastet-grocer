@@ -6,7 +6,7 @@ export const clerkAppearance = {
 		userButtonAvatarBox:
 			"!size-9 rounded-full ring-2 ring-base-300 transition group-hover:ring-primary",
 		organizationSwitcherTrigger:
-			"btn btn-outline btn-sm !h-10 !min-h-10 max-w-[min(20rem,calc(100vw-2rem))] justify-between gap-2 normal-case",
+			"btn btn-soft btn-neutral btn-sm !h-10 !min-h-10 max-w-[min(20rem,calc(100vw-2rem))] justify-between gap-2 normal-case",
 		organizationPreviewAvatarBox: "!size-6",
 	},
 };

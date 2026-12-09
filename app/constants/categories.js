@@ -1,5 +1,3 @@
-// app/constants/categories.js
-
 export const CATEGORIES = [
 	{
 		value: "bakery",
@@ -20,6 +18,11 @@ export const CATEGORIES = [
 		value: "canned goods",
 		label: "Canned Goods",
 		badgeClass: "border-slate-300 bg-slate-100 text-slate-800",
+	},
+	{
+		value: "condiments and sauces",
+		label: "Condiments & Sauces",
+		badgeClass: "border-lime-300 bg-lime-100 text-lime-900",
 	},
 	{
 		value: "dairy",

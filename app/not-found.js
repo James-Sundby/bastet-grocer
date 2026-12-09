@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowRightIcon } from "./components/atoms/icons";
 
 export default function NotFound() {
 	return (
@@ -13,7 +12,6 @@ export default function NotFound() {
 					</p>
 					<Link href="/" className="btn btn-primary mt-6 h-auto px-4 py-2">
 						Back to Home
-						<ArrowRightIcon />
 					</Link>
 				</div>
 			</div>

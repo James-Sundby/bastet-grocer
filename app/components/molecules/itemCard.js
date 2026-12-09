@@ -3,16 +3,9 @@
 import { useId, useState } from "react";
 import { getItemFormValue } from "@/app/_utils/itemForm";
 import CategoryBadge from "../atoms/categoryBadge";
-import {
-	AddtoCartIcon,
-	CancelIcon,
-	CloseIcon,
-	EditIcon,
-	SaveIcon,
-	SettingsIcon,
-	TrashIcon,
-} from "../atoms/icons";
+import { CloseIcon, EditIcon, SettingsIcon, TrashIcon } from "../atoms/icons";
 import ItemFields from "./itemFields";
+import QuantityStepper from "./quantityStepper";
 
 export default function ItemCard({
 	id,
@@ -25,6 +18,7 @@ export default function ItemCard({
 	onDelete,
 	onStatusChange,
 	onAdd,
+	targetListTitle,
 	onIncrement,
 	onDecrement,
 	onUpdate,
@@ -76,7 +70,6 @@ export default function ItemCard({
 	const handleCardClick = () => {
 		onStatusChange?.(id, !completed);
 	};
-
 
 	const handleToggleActions = (event) => {
 		event.stopPropagation();
@@ -140,18 +133,26 @@ export default function ItemCard({
 					aria-label={`${name}, quantity ${quantity}`}
 					className={`card card-sm w-full cursor-pointer border border-base-300 bg-base-100 text-left shadow-sm transition active:bg-base-200 ${completed ? "opacity-60" : ""}`}
 				>
-					<span className="card-body">
-						<span className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2">
+					<span className="card-body gap-3 p-4">
+						<span className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2">
 							<span className="min-w-0">
-								<span className={`block wrap-break-word text-3xl font-bold ${completed ? "line-through" : ""}`}>
+								<span
+									className={`block wrap-break-word text-3xl font-bold leading-tight ${completed ? "line-through" : ""}`}
+								>
 									{name}
 								</span>
 								<span className="badge badge-primary badge-lg mt-2 h-auto px-3 py-1">
 									Need <span className="font-bold">{quantity}</span>
 								</span>
 							</span>
-							<CategoryBadge category={category} />
-							{note && <span className="col-span-2 text-sm font-medium text-base-content/70">{note}</span>}
+							<span className="flex min-w-0 max-w-28 justify-end">
+								<CategoryBadge category={category} />
+							</span>
+							{note && (
+								<span className="col-span-2 wrap-break-word text-sm font-medium text-base-content/70">
+									{note}
+								</span>
+							)}
 						</span>
 					</span>
 				</button>
@@ -161,8 +162,10 @@ export default function ItemCard({
 
 	return (
 		<li>
-			<article className={`card card-sm border border-base-300 bg-base-100 shadow-sm transition ${completed ? "opacity-60" : ""}`}>
-				<div className="card-body">
+			<article
+				className={`card card-sm border border-base-300 bg-base-100 shadow-sm transition ${completed ? "opacity-60" : ""}`}
+			>
+				<div className="card-body gap-3 p-4">
 					<div className="flex items-start justify-between gap-3">
 						<div className="min-w-0 flex-1">
 							<div className="flex items-start gap-3">
@@ -173,13 +176,17 @@ export default function ItemCard({
 										checked={completed}
 										onChange={handleCheckboxChange}
 										aria-label={`${name}, in cart`}
-										title={completed ? `Remove ${name} from the cart` : `Mark ${name} as in the cart`}
+										title={
+											completed
+												? `Remove ${name} from the cart`
+												: `Mark ${name} as in the cart`
+										}
 									/>
 								)}
 
 								<div className="min-w-0">
 									<h2
-										className={`wrap-break-word text-2xl font-bold ${
+										className={`wrap-break-word text-2xl font-bold leading-tight ${
 											completed ? "line-through" : ""
 										}`}
 									>
@@ -187,7 +194,7 @@ export default function ItemCard({
 									</h2>
 
 									<div className="mt-2 flex flex-wrap gap-2">
-										<span className="badge badge-neutral badge-outline">
+										<span className="badge badge-soft badge-neutral h-auto min-h-6 max-w-full px-2 py-0.5 text-left">
 											Qty: <span className="font-bold">{quantity}</span>
 										</span>
 
@@ -195,7 +202,7 @@ export default function ItemCard({
 									</div>
 
 									{note && (
-										<p className="mt-2 text-sm text-base-content/70">
+										<p className="mt-2 wrap-break-word text-sm text-base-content/70">
 											{note}
 										</p>
 									)}
@@ -207,16 +214,15 @@ export default function ItemCard({
 							{isQuickAdd && (
 								<button
 									type="button"
-									aria-label={`Add ${name} to shopping list`}
-									title={`Add ${name} to shopping list`}
-									className="btn btn-primary btn-sm h-auto px-4 py-2"
+									aria-label={`Add ${name} to ${targetListTitle ?? "shopping list"}`}
+									title={`Add ${name} to ${targetListTitle ?? "shopping list"}`}
+									className="btn btn-soft btn-primary min-w-16 shrink-0"
 									onClick={handleAdd}
+									disabled={!onAdd || isSaving}
 								>
-									<AddtoCartIcon size="size-4" />
-									Add to Cart
+									Add
 								</button>
 							)}
-
 							<button
 								type="button"
 								aria-expanded={isActionsOpen}
@@ -233,7 +239,7 @@ export default function ItemCard({
 								}
 								onClick={handleToggleActions}
 								disabled={isSaving}
-								className="btn btn-ghost btn-sm h-auto px-2 py-2"
+								className={`btn btn-square shrink-0 ${isActionsOpen ? "btn-neutral" : "btn-soft btn-neutral"}`}
 							>
 								{isActionsOpen ? (
 									<CloseIcon size="size-4" />
@@ -248,7 +254,7 @@ export default function ItemCard({
 				{isActionsOpen && (
 					<div
 						id={actionsId}
-						className="border-t border-base-300 bg-base-200/40 px-4 pt-3 pb-4"
+						className="border-t border-base-300 bg-base-200/40 p-4"
 					>
 						{isEditMode ? (
 							<ItemEditForm
@@ -263,46 +269,35 @@ export default function ItemCard({
 								{onUpdate && (
 									<button
 										type="button"
-										className="btn btn-outline btn-sm h-auto px-4 py-2"
+										aria-label={`Edit ${name}`}
+										title={`Edit ${name}`}
+										className="btn btn-soft btn-neutral btn-square shrink-0"
 										onClick={startEditMode}
 									>
 										<EditIcon size="size-4" />
-										Edit
 									</button>
 								)}
 
-								{onIncrement && (
-									<button
-										type="button"
-										aria-label={`Increase quantity of ${name}`}
-										className="btn btn-primary btn-sm h-auto px-4 py-2"
-										onClick={handleIncrement}
-										disabled={quantity >= 99}
-									>
-										+ 1
-									</button>
-								)}
-
-								{onDecrement && quantity > 1 && (
-									<button
-										type="button"
-										aria-label={`Decrease quantity of ${name}`}
-										className="btn btn-accent btn-sm h-auto px-4 py-2"
-										onClick={handleDecrement}
-									>
-										- 1
-									</button>
+								{(onIncrement || onDecrement) && (
+									<div className="w-32 shrink-0">
+										<QuantityStepper
+											quantity={quantity}
+											label={`Quantity of ${name}`}
+											onDecrease={onDecrement ? handleDecrement : undefined}
+											onIncrease={onIncrement ? handleIncrement : undefined}
+										/>
+									</div>
 								)}
 
 								{onDelete && (
 									<button
 										type="button"
 										aria-label={`Delete ${name}`}
-										className="btn btn-error btn-sm ml-auto h-auto px-4 py-2"
+										title={`Delete ${name}`}
+										className="btn btn-error btn-outline btn-square ml-auto shrink-0"
 										onClick={handleDelete}
 									>
 										<TrashIcon size="size-4" />
-										Delete
 									</button>
 								)}
 							</div>
@@ -316,33 +311,34 @@ export default function ItemCard({
 
 function ItemEditForm({ draftItem, isSaving, onChange, onCancel, onSubmit }) {
 	return (
-		<form className="flex flex-col gap-4" onSubmit={onSubmit}>
+		<form className="flex flex-col gap-3" onSubmit={onSubmit}>
 			<ItemFields
 				draft={{ ...draftItem, categoryOverride: draftItem.category }}
 				onChange={(field, value) =>
 					onChange(field === "categoryOverride" ? "category" : field, value)
 				}
 				disabled={isSaving}
+				quantityStepper
 			/>
 
-			<div className="grid grid-cols-2 gap-2">
+			<div className="grid grid-cols-2 gap-2 border-t border-base-300 pt-3">
 				<button
 					type="button"
-					className="btn btn-outline btn-sm h-auto px-4 py-2"
+					className="btn btn-outline btn-neutral w-full"
 					onClick={onCancel}
 					disabled={isSaving}
 				>
 					Cancel
-					<CancelIcon size="size-4" />
 				</button>
 
 				<button
 					type="submit"
-					className="btn btn-primary btn-sm h-auto px-4 py-2"
-					disabled={isSaving || !getItemFormValue(draftItem, draftItem.category)}
+					className="btn btn-primary w-full"
+					disabled={
+						isSaving || !getItemFormValue(draftItem, draftItem.category)
+					}
 				>
 					{isSaving ? "Saving..." : "Save"}
-					<SaveIcon size="size-4" />
 				</button>
 			</div>
 		</form>

@@ -97,9 +97,9 @@ export default function Toast({ toasts = [], inline = false }) {
 						role={isUrgent ? "alert" : "status"}
 						aria-live={isUrgent ? "assertive" : "polite"}
 						aria-atomic="true"
-						className={`alert ${alertClass} alert-soft alert-vertical sm:alert-horizontal w-full items-start border border-base-300 shadow-sm`}
+						className={`alert ${alertClass} alert-soft alert-vertical sm:alert-horizontal w-full items-start gap-2 border border-base-300 p-3 text-left shadow-sm`}
 					>
-						<div>
+						<div className="flex min-w-0 flex-col gap-1 wrap-break-word">
 							<p className="font-bold">{toast.title}</p>
 							{toast.message && <p className="text-sm">{toast.message}</p>}
 						</div>
