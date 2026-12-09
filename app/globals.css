@@ -38,3 +38,7 @@
 @plugin "daisyui" {
 	themes: emerald-custom --default;
 }
+
+body:has(dialog[open][data-inline-toasts]) [data-toast-placement="page"] {
+	display: none;
+}

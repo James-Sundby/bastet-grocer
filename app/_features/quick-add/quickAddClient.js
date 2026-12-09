@@ -1,26 +1,46 @@
 "use client";
 
+import { useAuth } from "@clerk/nextjs";
 import { useState } from "react";
 import { useActiveGroceryList } from "@/app/_hooks/useActiveGroceryList";
 import { useItemCategoryPreferences } from "@/app/_hooks/useItemCategoryPreferences";
 import { useQuickAddPage } from "@/app/_hooks/useQuickAddPage";
 import { useSupabaseClient } from "@/app/_hooks/useSupabaseClient";
+import { getHouseholdPermissions } from "@/app/_utils/householdPermissions";
 import { GroceryPageSkeleton } from "@/app/components/atoms/skeletons";
 import Toast from "@/app/components/atoms/toast";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
+import SyncWarning from "@/app/components/molecules/syncWarning";
 import GroceryPageShell from "@/app/components/templates/groceryPageShell";
 import DesktopQuickAddView from "../../components/views/desktopQuickAddView";
 import MobileQuickAddView from "../../components/views/mobileQuickAddView";
 
-export default function QuickAddClient({
+export default function QuickAddClient(props) {
+	const { isLoaded, orgId, userId, orgRole } = useAuth();
+
+	if (!isLoaded || orgId !== props.orgId || userId !== props.userId) {
+		return <GroceryPageSkeleton />;
+	}
+
+	return (
+		<QuickAddClientContent
+			key={`${orgId}:${userId}`}
+			{...props}
+			orgRole={orgRole}
+		/>
+	);
+}
+
+function QuickAddClientContent({
 	orgId,
 	userId,
-	requestedListId,
+	orgRole,
 	initialLists,
-	initialActiveListId,
 	initialQuickAdds,
 }) {
 	const supabase = useSupabaseClient();
+
+	const permissions = getHouseholdPermissions(orgRole);
 
 	const [toasts, setToasts] = useState([]);
 
@@ -28,15 +48,15 @@ export default function QuickAddClient({
 		isReady: isListReady,
 		hasError: hasListError,
 		errorMessage: listErrorMessage,
+		syncError: listSyncError,
+		refresh: refreshLists,
 		activeListId,
 		activeList,
 	} = useActiveGroceryList({
 		supabase,
 		orgId,
-		requestedListId,
 		initialLists,
-		initialActiveListId,
-		listPath: "/quick-add",
+		canManageLists: permissions.canManageLists,
 		setToasts,
 	});
 
@@ -44,6 +64,7 @@ export default function QuickAddClient({
 		useItemCategoryPreferences({
 			supabase,
 			orgId,
+			canManageCategoryPreferences: permissions.canManageCategoryPreferences,
 		});
 
 	const quickAdds = useQuickAddPage({
@@ -52,8 +73,6 @@ export default function QuickAddClient({
 		userId,
 		activeListId,
 
-		// Use the live active list rather than
-		// the initial server list title.
 		activeListTitle: activeList?.title ?? null,
 
 		initialUserId: userId,
@@ -88,6 +107,11 @@ export default function QuickAddClient({
 	return (
 		<>
 			<GroceryPageShell width="shopping" desktopMode="workspace">
+				{(listSyncError || quickAdds.syncError) && (
+					<SyncWarning
+						onRetry={() => Promise.all([refreshLists(), quickAdds.refresh()])}
+					/>
+				)}
 				<div className="w-full lg:hidden">
 					<MobileQuickAddView
 						activeList={activeList}

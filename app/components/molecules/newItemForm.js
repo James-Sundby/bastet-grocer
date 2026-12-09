@@ -39,8 +39,6 @@ export default function NewItemForm({
 		setQuantity(1);
 		setNote("");
 		setHasSelectedCategory(false);
-
-		// Keep the last category visible until the next item name produces a new automatic suggestion.
 	};
 
 	const handleSubmit = async (event) => {
@@ -93,15 +91,14 @@ export default function NewItemForm({
 
 	return (
 		<section className="w-full">
-			<div
-				className={`collapse collapse-arrow rounded-md border border-base-300 bg-primary`}
-			>
+			<div className="collapse collapse-arrow rounded-md border border-base-300 bg-primary">
 				<input
 					type="checkbox"
 					id={collapseId}
 					checked={isChecked}
 					onChange={(event) => setIsChecked(event.target.checked)}
 				/>
+
 				<label
 					htmlFor={collapseId}
 					aria-label={isChecked ? "Close new item form" : "Add a new item"}
@@ -117,19 +114,20 @@ export default function NewItemForm({
 				</label>
 
 				<div
-					className={`collapse-content bg-base-100 ${isChecked ? "border-t border-base-300" : ""}`}
+					className={`collapse-content bg-base-100 ${
+						isChecked ? "border-t border-base-300" : ""
+					}`}
 				>
 					<form className="flex flex-col gap-4 pt-4" onSubmit={handleSubmit}>
-						<label className="form-control w-full">
-							<div className="label">
-								<span className="label-text font-bold">Item name</span>
-							</div>
+						<label className="flex w-full min-w-0 flex-col gap-1">
+							<span className="text-sm font-semibold">Item name</span>
 
 							<input
 								type="text"
+								maxLength={50}
 								required
 								value={name}
-								className="input input-bordered w-full"
+								className="input w-full min-w-0 text-base"
 								placeholder="Milk, eggs, apples..."
 								onChange={(event) => {
 									const nextName = event.target.value;
@@ -145,10 +143,8 @@ export default function NewItemForm({
 						</label>
 
 						<div className="grid grid-cols-[5rem_1fr] gap-2">
-							<label className="form-control">
-								<div className="label">
-									<span className="label-text font-bold">Qty</span>
-								</div>
+							<label className="flex min-w-0 flex-col gap-1">
+								<span className="text-sm font-semibold">Qty</span>
 
 								<input
 									type="number"
@@ -160,14 +156,12 @@ export default function NewItemForm({
 										const value = event.target.valueAsNumber;
 										setQuantity(Number.isNaN(value) ? "" : value);
 									}}
-									className="input input-bordered w-full"
+									className="input w-full min-w-0 text-base"
 								/>
 							</label>
 
-							<label className="form-control">
-								<div className="label">
-									<span className="label-text font-bold">Category</span>
-								</div>
+							<label className="flex min-w-0 flex-col gap-1">
+								<span className="text-sm font-semibold">Category</span>
 
 								<select
 									required
@@ -179,7 +173,7 @@ export default function NewItemForm({
 										setCategory(event.target.value);
 										setHasSelectedCategory(true);
 									}}
-									className="select select-bordered w-full"
+									className="select w-full min-w-0 text-base"
 								>
 									{CATEGORIES.map((category) => (
 										<option key={category.value} value={category.value}>
@@ -188,7 +182,7 @@ export default function NewItemForm({
 									))}
 								</select>
 
-								<div className="min-h-5 pt-1">
+								<span className="block min-h-5 pt-1">
 									{isShowingAutomaticSuggestion && (
 										<span
 											id={categoryHelpId}
@@ -199,21 +193,23 @@ export default function NewItemForm({
 												: "Suggested from the item name"}
 										</span>
 									)}
-								</div>
+								</span>
 							</label>
 						</div>
-						<label className="form-control w-full">
-							<div className="label">
-								<span className="label-text font-bold">Note</span>
-								<div className="badge badge-sm badge-secondary">Optional</div>
-							</div>
+
+						<label className="flex w-full min-w-0 flex-col gap-1">
+							<span className="flex items-center gap-2">
+								<span className="text-sm font-semibold">Note</span>
+
+								<span className="badge badge-sm badge-secondary">Optional</span>
+							</span>
 
 							<textarea
 								value={note}
 								onChange={(event) => setNote(event.target.value)}
 								maxLength={120}
 								rows={2}
-								className="textarea textarea-bordered w-full"
+								className="textarea w-full min-w-0 text-base"
 								placeholder="Brand, flavour, backup choice..."
 							/>
 						</label>

@@ -41,8 +41,8 @@ export async function upsertItemCategoryPreference(
 
 	const nameKey = normalizeItemNameKey(name);
 
-	if (!nameKey) {
-		throw new Error("Item name is required.");
+	if (!nameKey || nameKey.length > 50) {
+		throw new Error("Item name must be between 1 and 50 characters.");
 	}
 
 	if (!isValidItemCategory(category)) {
@@ -56,7 +56,6 @@ export async function upsertItemCategoryPreference(
 				org_id: orgId,
 				name_key: nameKey,
 				category,
-				updated_at: new Date().toISOString(),
 			},
 			{
 				onConflict: "org_id,name_key",

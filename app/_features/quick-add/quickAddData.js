@@ -9,25 +9,13 @@ import GroceryPageShell from "@/app/components/templates/groceryPageShell";
 
 import QuickAddClient from "./quickAddClient";
 
-function getRequestedListId(value) {
-	if (Array.isArray(value)) {
-		return value[0] ?? null;
-	}
-
-	return value ?? null;
-}
-
-export default async function QuickAddData({ searchParams }) {
+export default async function QuickAddData() {
 	const { isAuthenticated, orgId, userId, getToken, redirectToSignIn } =
 		await auth();
 
 	if (!isAuthenticated || !userId) {
 		return redirectToSignIn();
 	}
-
-	const resolvedSearchParams = await searchParams;
-
-	const requestedListId = getRequestedListId(resolvedSearchParams.list);
 
 	if (!orgId) {
 		return (
@@ -49,21 +37,16 @@ export default async function QuickAddData({ searchParams }) {
 
 	try {
 		const [lists, quickAdds] = await Promise.all([
-			getLists(supabase),
-			getQuickAddItems(supabase),
+			getLists(supabase, orgId),
+			getQuickAddItems(supabase, userId),
 		]);
-
-		const requestedList = lists.find((list) => list.id === requestedListId);
-
-		const activeList = requestedList ?? lists[0] ?? null;
 
 		return (
 			<QuickAddClient
+				key={`${orgId}:${userId}`}
 				orgId={orgId}
 				userId={userId}
-				requestedListId={requestedListId}
 				initialLists={lists}
-				initialActiveListId={activeList?.id ?? null}
 				initialQuickAdds={quickAdds}
 			/>
 		);

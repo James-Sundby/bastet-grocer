@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-
 import { CATEGORIES } from "@/app/constants/categories";
 import CategoryBadge from "../atoms/categoryBadge";
 import {
@@ -21,6 +20,7 @@ export default function ItemCard({
 	category,
 	note = "",
 	completed = false,
+	updatedAt = null,
 	onDelete,
 	onStatusChange,
 	onAdd,
@@ -37,6 +37,7 @@ export default function ItemCard({
 	const [actionMode, setActionMode] = useState("closed");
 	const [isSaving, setIsSaving] = useState(false);
 	const [draftItem, setDraftItem] = useState(editableItem);
+	const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(null);
 
 	const isList = variant === "list";
 	const isQuickAdd = variant === "quick-add";
@@ -58,6 +59,7 @@ export default function ItemCard({
 
 	const startEditMode = () => {
 		resetDraft();
+		setExpectedUpdatedAt(updatedAt);
 		setActionMode("edit");
 	};
 
@@ -132,12 +134,16 @@ export default function ItemCard({
 		try {
 			setIsSaving(true);
 
-			const wasUpdated = await onUpdate?.(id, {
-				...draftItem,
-				name: trimmedName,
-				quantity: safeQuantity,
-				note: draftItem.note.trim(),
-			});
+			const wasUpdated = await onUpdate?.(
+				id,
+				{
+					...draftItem,
+					name: trimmedName,
+					quantity: safeQuantity,
+					note: draftItem.note.trim(),
+				},
+				expectedUpdatedAt,
+			);
 
 			if (wasUpdated !== false) {
 				setActionMode("closed");
@@ -220,6 +226,7 @@ export default function ItemCard({
 											<span className="badge badge-neutral badge-outline">
 												Qty: <span className="font-bold">{quantity}</span>
 											</span>
+
 											<CategoryBadge category={item.category} />
 										</div>
 
@@ -345,26 +352,22 @@ export default function ItemCard({
 function ItemEditForm({ draftItem, isSaving, onChange, onCancel, onSubmit }) {
 	return (
 		<form className="flex flex-col gap-4" onSubmit={onSubmit}>
-			<label className="form-control w-full">
-				<div className="label">
-					<span className="label-text font-bold">Item name</span>
-				</div>
+			<label className="flex w-full min-w-0 flex-col gap-1">
+				<span className="text-sm font-semibold">Item name</span>
 
 				<input
 					type="text"
 					required
-					maxLength={100}
+					maxLength={50}
 					value={draftItem.name}
 					onChange={(event) => onChange("name", event.target.value)}
-					className="input input-bordered w-full"
+					className="input w-full min-w-0 text-base"
 				/>
 			</label>
 
 			<div className="grid grid-cols-[5rem_1fr] gap-2">
-				<label className="form-control">
-					<div className="label">
-						<span className="label-text font-bold">Qty</span>
-					</div>
+				<label className="flex min-w-0 flex-col gap-1">
+					<span className="text-sm font-semibold">Qty</span>
 
 					<input
 						type="number"
@@ -376,20 +379,18 @@ function ItemEditForm({ draftItem, isSaving, onChange, onCancel, onSubmit }) {
 							const value = event.target.valueAsNumber;
 							onChange("quantity", Number.isNaN(value) ? "" : value);
 						}}
-						className="input input-bordered w-full"
+						className="input w-full min-w-0 text-base"
 					/>
 				</label>
 
-				<label className="form-control">
-					<div className="label">
-						<span className="label-text font-bold">Category</span>
-					</div>
+				<label className="flex min-w-0 flex-col gap-1">
+					<span className="text-sm font-semibold">Category</span>
 
 					<select
 						required
 						value={draftItem.category}
 						onChange={(event) => onChange("category", event.target.value)}
-						className="select select-bordered w-full"
+						className="select w-full min-w-0 text-base"
 					>
 						{CATEGORIES.map((category) => (
 							<option key={category.value} value={category.value}>
@@ -400,18 +401,19 @@ function ItemEditForm({ draftItem, isSaving, onChange, onCancel, onSubmit }) {
 				</label>
 			</div>
 
-			<label className="form-control w-full">
-				<div className="label">
-					<span className="label-text font-bold">Note</span>
-					<div className="badge badge-xs badge-secondary">Opt</div>
-				</div>
+			<label className="flex w-full min-w-0 flex-col gap-1">
+				<span className="flex items-center gap-2">
+					<span className="text-sm font-semibold">Note</span>
+
+					<span className="badge badge-sm badge-secondary">Optional</span>
+				</span>
 
 				<textarea
 					value={draftItem.note}
 					onChange={(event) => onChange("note", event.target.value)}
 					maxLength={120}
 					rows={2}
-					className="textarea textarea-bordered w-full"
+					className="textarea w-full min-w-0 text-base"
 					placeholder="Brand, flavour, backup choice..."
 				/>
 			</label>

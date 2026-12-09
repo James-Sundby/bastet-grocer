@@ -36,6 +36,7 @@ export default function DesktopShoppingListView({
 	rememberCategoryPreference,
 	onRequestClearCompleted,
 	onRequestDeleteAll,
+	canDeleteItems = false,
 }) {
 	const [selectedItemId, setSelectedItemId] = useState(null);
 
@@ -67,12 +68,15 @@ export default function DesktopShoppingListView({
 				<ArrowRightIcon size="size-4" />
 			</Link>
 
-			<ListManager {...listManagerProps} />
+			{(listManagerProps.canManageLists ||
+				listManagerProps.lists.length > 1) && (
+				<ListManager {...listManagerProps} />
+			)}
 		</div>
 	);
 
 	const headerActions =
-		shoppingList.items.length > 0 ? (
+		canDeleteItems && shoppingList.items.length > 0 ? (
 			<div className="flex items-center gap-2">
 				{shoppingList.completedCount > 0 && (
 					<button
@@ -113,7 +117,9 @@ export default function DesktopShoppingListView({
 					})
 				}
 				onUpdateItem={shoppingList.handleUpdateItem}
-				onDeleteItem={shoppingList.handleRemoveItem}
+				onDeleteItem={
+					canDeleteItems ? shoppingList.handleRemoveItem : undefined
+				}
 				onCancelEdit={() => setSelectedItemId(null)}
 				suggestCategory={suggestCategory}
 				rememberCategoryPreference={rememberCategoryPreference}

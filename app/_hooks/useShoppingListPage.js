@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import {
 	addItem,
 	changeItemQuantity,
 	clearCompletedItems,
 	clearShoppingList,
 	getShoppingList,
-	mapItemRow,
 	removeItem,
 	updateItem,
 	updateItemStatus,
 } from "../_services/item-service";
 import { addToast, getFriendlyErrorMessage } from "../components/atoms/toast";
+import { useSyncedCollection } from "./useSyncedCollection";
 
 export function useShoppingListPage({
 	supabase,
@@ -22,185 +22,64 @@ export function useShoppingListPage({
 	initialItems = null,
 	setToasts,
 	rememberCategoryPreference,
+	canDeleteItems = false,
 }) {
 	const itemQueryKey =
 		orgId && activeListId ? `${orgId}:${activeListId}` : null;
-
-	const initialItemQueryKey =
+	const initialKey =
 		orgId && initialListId ? `${orgId}:${initialListId}` : null;
-
-	const hasInitialItems =
-		Boolean(itemQueryKey) &&
-		itemQueryKey === initialItemQueryKey &&
-		Array.isArray(initialItems);
-
-	const [itemState, setItemState] = useState(() => ({
-		status: hasInitialItems ? "success" : "idle",
-		queryKey: hasInitialItems ? itemQueryKey : null,
-		items: hasInitialItems ? initialItems : [],
-		errorMessage: null,
-	}));
-
-	const status = !itemQueryKey
-		? "idle"
-		: itemState.queryKey === itemQueryKey
-			? itemState.status
-			: "loading";
-
-	const isReady = status === "success";
-	const isLoading = status === "loading";
-	const hasError = status === "error";
-	const errorMessage = hasError ? itemState.errorMessage : null;
-	const items = isReady ? itemState.items : [];
+	const loadRows = useCallback(
+		() => getShoppingList(supabase, activeListId, orgId),
+		[supabase, activeListId, orgId],
+	);
+	const {
+		status,
+		isReady,
+		isLoading,
+		hasError,
+		errorMessage,
+		syncError,
+		rows: items,
+		getSession,
+		refresh,
+	} = useSyncedCollection({
+		supabase,
+		queryKey: itemQueryKey,
+		initialKey,
+		initialRows: initialItems,
+		loadRows,
+		loadErrorMessage:
+			"We couldn't load your shopping list. Refresh the page and try again.",
+		realtimeTable: "items",
+		realtimeFilter: `list_id=eq.${activeListId}`,
+	});
 
 	const completedCount = items.filter((item) => item.completed).length;
 	const remainingCount = items.length - completedCount;
 	const hasCompletedItems = completedCount > 0;
 	const showActionGroup = items.length > 1;
 
-	const updateItems = (updater) => {
-		setItemState((currentState) => {
-			if (
-				currentState.queryKey !== itemQueryKey ||
-				currentState.status !== "success"
-			) {
-				return currentState;
-			}
-
-			const nextItems =
-				typeof updater === "function" ? updater(currentState.items) : updater;
-
-			return {
-				...currentState,
-				items: nextItems,
-			};
-		});
-	};
-
 	const notify = (toast) => {
 		if (setToasts) addToast(setToasts, toast);
 	};
 
-	// Render server-provided initial data immediately, then silently
-	// reconcile with the current database state.
-	useEffect(() => {
-		if (!itemQueryKey || !activeListId) return undefined;
+	const requireItemDeletion = () => {
+		if (canDeleteItems) {
+			return true;
+		}
 
-		let isCurrent = true;
+		notify({
+			title: "Administrator access required",
+			message: "Only household administrators can remove grocery items.",
+			type: "warning",
+		});
 
-		const loadItems = async () => {
-			try {
-				const loadedItems = await getShoppingList(supabase, activeListId);
-
-				if (!isCurrent) return;
-
-				setItemState({
-					status: "success",
-					queryKey: itemQueryKey,
-					items: loadedItems,
-					errorMessage: null,
-				});
-			} catch {
-				if (!isCurrent) return;
-
-				setItemState((currentState) => {
-					// Keep already-rendered initial/current data if a
-					// background reconciliation happens to fail.
-					if (
-						currentState.queryKey === itemQueryKey &&
-						currentState.status === "success"
-					) {
-						return currentState;
-					}
-
-					return {
-						status: "error",
-						queryKey: itemQueryKey,
-						items: [],
-						errorMessage:
-							"We couldn't load your shopping list. Refresh the page and try again.",
-					};
-				});
-			}
-		};
-
-		void loadItems();
-
-		return () => {
-			isCurrent = false;
-		};
-	}, [supabase, itemQueryKey, activeListId]);
-
-	// Realtime keeps an already-loaded list synchronized while this
-	// route is active.
-	useEffect(() => {
-		if (!itemQueryKey || !activeListId) return undefined;
-
-		const channel = supabase
-			.channel(`items:${activeListId}`)
-			.on(
-				"postgres_changes",
-				{
-					event: "*",
-					schema: "public",
-					table: "items",
-					filter: `list_id=eq.${activeListId}`,
-				},
-				(payload) => {
-					setItemState((currentState) => {
-						if (
-							currentState.queryKey !== itemQueryKey ||
-							currentState.status !== "success"
-						) {
-							return currentState;
-						}
-
-						if (payload.eventType === "INSERT") {
-							const nextItem = mapItemRow(payload.new);
-							const alreadyExists = currentState.items.some(
-								(item) => item.id === nextItem.id,
-							);
-
-							if (alreadyExists) return currentState;
-
-							return {
-								...currentState,
-								items: [...currentState.items, nextItem],
-							};
-						}
-
-						if (payload.eventType === "UPDATE") {
-							const nextItem = mapItemRow(payload.new);
-
-							return {
-								...currentState,
-								items: currentState.items.map((item) =>
-									item.id === nextItem.id ? { ...item, ...nextItem } : item,
-								),
-							};
-						}
-
-						if (payload.eventType === "DELETE") {
-							return {
-								...currentState,
-								items: currentState.items.filter(
-									(item) => item.id !== payload.old.id,
-								),
-							};
-						}
-
-						return currentState;
-					});
-				},
-			)
-			.subscribe();
-
-		return () => {
-			supabase.removeChannel(channel);
-		};
-	}, [supabase, itemQueryKey, activeListId]);
+		return false;
+	};
 
 	const handleAddItem = async (item) => {
+		const sync = getSession();
+		if (!sync) return false;
 		if (!activeListId) {
 			notify({
 				title: "No list selected",
@@ -212,27 +91,14 @@ export function useShoppingListPage({
 		}
 
 		try {
-			const savedItem = await addItem(supabase, orgId, activeListId, item);
+			const { value: savedItem } = await sync.mutate(() =>
+				addItem(supabase, orgId, activeListId, item),
+			);
+			if (!sync.isCurrent()) return false;
 
 			const wasExistingItem = items.some(
 				(currentItem) => currentItem.id === savedItem.id,
 			);
-
-			updateItems((prevItems) => {
-				const itemAlreadyExists = prevItems.some(
-					(currentItem) => currentItem.id === savedItem.id,
-				);
-
-				if (itemAlreadyExists) {
-					return prevItems.map((currentItem) =>
-						currentItem.id === savedItem.id
-							? { ...currentItem, ...savedItem }
-							: currentItem,
-					);
-				}
-
-				return [...prevItems, savedItem];
-			});
 
 			notify({
 				title: wasExistingItem ? "Quantity updated" : "Item added",
@@ -244,6 +110,7 @@ export function useShoppingListPage({
 
 			return true;
 		} catch (error) {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't add item",
 				message: getFriendlyErrorMessage(
@@ -258,12 +125,13 @@ export function useShoppingListPage({
 	};
 
 	const handleRemoveItem = async (removedItem) => {
-		try {
-			await removeItem(supabase, removedItem.id);
+		const sync = getSession();
+		if (!sync) return false;
+		if (!requireItemDeletion()) return false;
 
-			updateItems((prevItems) =>
-				prevItems.filter((item) => item.id !== removedItem.id),
-			);
+		try {
+			await sync.mutate(() => removeItem(supabase, removedItem.id));
+			if (!sync.isCurrent()) return false;
 
 			notify({
 				title: "Item deleted",
@@ -273,6 +141,7 @@ export function useShoppingListPage({
 
 			return true;
 		} catch {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't delete item",
 				message: `There was a problem removing ${removedItem.name} from your shopping list.`,
@@ -284,44 +153,31 @@ export function useShoppingListPage({
 	};
 
 	const handleItemStatusChange = async (itemId, completed) => {
+		const sync = getSession();
+		if (!sync) return false;
 		try {
-			const result = await updateItemStatus(supabase, itemId, completed);
-
-			updateItems((prevItems) =>
-				prevItems.map((item) =>
-					item.id === itemId
-						? {
-								...item,
-								completed: result.completed,
-								updatedAt: result.updatedAt,
-							}
-						: item,
-				),
-			);
+			await sync.mutate(() => updateItemStatus(supabase, itemId, completed));
+			if (!sync.isCurrent()) return false;
+			return true;
 		} catch {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't update item",
 				message: "There was a problem updating that item.",
 				type: "error",
 			});
+			return false;
 		}
 	};
 
 	const handleChangeQuantity = async (updatedItem, delta) => {
+		const sync = getSession();
+		if (!sync) return false;
 		try {
-			const result = await changeItemQuantity(supabase, updatedItem.id, delta);
-
-			updateItems((prevItems) =>
-				prevItems.map((item) =>
-					item.id === updatedItem.id
-						? {
-								...item,
-								quantity: result.quantity,
-								updatedAt: result.updatedAt,
-							}
-						: item,
-				),
+			const { value: result } = await sync.mutate(() =>
+				changeItemQuantity(supabase, updatedItem.id, delta),
 			);
+			if (!sync.isCurrent()) return false;
 
 			notify({
 				title: "Quantity updated",
@@ -331,6 +187,7 @@ export function useShoppingListPage({
 
 			return true;
 		} catch (error) {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't update quantity",
 				message: getFriendlyErrorMessage(
@@ -344,22 +201,16 @@ export function useShoppingListPage({
 		}
 	};
 
-	const handleUpdateItem = async (itemId, updatedItem) => {
+	const handleUpdateItem = async (itemId, updatedItem, expectedUpdatedAt) => {
+		const sync = getSession();
+		if (!sync) return false;
 		try {
 			const currentItem = items.find((item) => item.id === itemId);
 
-			const savedItem = await updateItem(
-				supabase,
-				itemId,
-				updatedItem,
-				currentItem?.updatedAt,
+			const { value: savedItem } = await sync.mutate(() =>
+				updateItem(supabase, itemId, updatedItem, expectedUpdatedAt),
 			);
-
-			updateItems((prevItems) =>
-				prevItems.map((item) =>
-					item.id === itemId ? { ...item, ...savedItem } : item,
-				),
-			);
+			if (!sync.isCurrent()) return false;
 
 			const nameChanged = currentItem?.name !== savedItem.name;
 			const categoryChanged = currentItem?.category !== savedItem.category;
@@ -380,6 +231,7 @@ export function useShoppingListPage({
 
 			return true;
 		} catch (error) {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't update item",
 				message: getFriendlyErrorMessage(
@@ -394,20 +246,26 @@ export function useShoppingListPage({
 	};
 
 	const handleClearShoppingList = async () => {
+		const sync = getSession();
+		if (!sync) return false;
+		if (!requireItemDeletion()) return false;
 		if (!activeListId || !items.length) return false;
 
 		try {
-			await clearShoppingList(supabase, activeListId);
-			updateItems([]);
+			const { value: deletedIds } = await sync.mutate(() =>
+				clearShoppingList(supabase, activeListId),
+			);
+			if (!sync.isCurrent()) return false;
 
 			notify({
 				title: "Shopping list cleared",
-				message: "All items were removed from your list.",
+				message: `${deletedIds.length} item${deletedIds.length === 1 ? "" : "s"} removed from your list.`,
 				type: "success",
 			});
 
 			return true;
 		} catch {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't clear list",
 				message: "There was a problem clearing your shopping list.",
@@ -419,12 +277,16 @@ export function useShoppingListPage({
 	};
 
 	const handleClearCompleted = async () => {
+		const sync = getSession();
+		if (!sync) return false;
+		if (!requireItemDeletion()) return false;
 		if (!activeListId || !completedCount) return false;
 
 		try {
-			const deletedCount = await clearCompletedItems(supabase, activeListId);
-
-			updateItems((prevItems) => prevItems.filter((item) => !item.completed));
+			const { value: deletedCount } = await sync.mutate(() =>
+				clearCompletedItems(supabase, activeListId),
+			);
+			if (!sync.isCurrent()) return false;
 
 			notify({
 				title: "Checked items cleared",
@@ -436,6 +298,7 @@ export function useShoppingListPage({
 
 			return true;
 		} catch {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't clear checked items",
 				message: "There was a problem clearing checked items.",
@@ -452,6 +315,8 @@ export function useShoppingListPage({
 		isLoading,
 		hasError,
 		errorMessage,
+		syncError,
+		refresh,
 		items,
 		completedCount,
 		remainingCount,

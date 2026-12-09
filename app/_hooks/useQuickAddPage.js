@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import {
 	addQuickAddItem,
 	addQuickAddToShoppingList,
@@ -10,6 +10,7 @@ import {
 	updateQuickAddItem,
 } from "../_services/quick-add-service";
 import { addToast, getFriendlyErrorMessage } from "../components/atoms/toast";
+import { useSyncedCollection } from "./useSyncedCollection";
 
 export function useQuickAddPage({
 	supabase,
@@ -22,54 +23,30 @@ export function useQuickAddPage({
 	setToasts,
 	rememberCategoryPreference,
 }) {
-	const quickAddQueryKey = userId ?? null;
-
-	const initialQuickAddQueryKey = initialUserId ?? null;
-
-	const hasInitialItems =
-		Boolean(quickAddQueryKey) &&
-		quickAddQueryKey === initialQuickAddQueryKey &&
-		Array.isArray(initialItems);
-
-	const [quickAddState, setQuickAddState] = useState(() => ({
-		status: hasInitialItems ? "success" : "idle",
-		queryKey: hasInitialItems ? quickAddQueryKey : null,
-		items: hasInitialItems ? initialItems : [],
-		errorMessage: null,
-	}));
-
-	const status = !quickAddQueryKey
-		? "idle"
-		: quickAddState.queryKey === quickAddQueryKey
-			? quickAddState.status
-			: "loading";
-
-	const isReady = status === "success";
-	const isLoading = status === "loading";
-	const hasError = status === "error";
-
-	const items = isReady ? quickAddState.items : [];
-
-	const errorMessage = hasError ? quickAddState.errorMessage : null;
-
-	const updateQuickAddItems = (updater) => {
-		setQuickAddState((currentState) => {
-			if (
-				currentState.queryKey !== quickAddQueryKey ||
-				currentState.status !== "success"
-			) {
-				return currentState;
-			}
-
-			const nextItems =
-				typeof updater === "function" ? updater(currentState.items) : updater;
-
-			return {
-				...currentState,
-				items: nextItems,
-			};
-		});
-	};
+	const loadRows = useCallback(
+		() => getQuickAddItems(supabase, userId),
+		[supabase, userId],
+	);
+	const {
+		status,
+		isReady,
+		isLoading,
+		hasError,
+		errorMessage,
+		syncError,
+		rows: items,
+		getSession,
+		refresh,
+	} = useSyncedCollection({
+		supabase,
+		queryKey: userId ?? null,
+		initialKey: initialUserId,
+		initialRows: initialItems,
+		loadRows,
+		loadErrorMessage:
+			"We couldn't load your quick adds. Refresh the page and try again.",
+		pollInterval: 60000,
+	});
 
 	const notify = (toast) => {
 		if (setToasts) {
@@ -77,88 +54,27 @@ export function useQuickAddPage({
 		}
 	};
 
-	useEffect(() => {
-		if (!quickAddQueryKey || quickAddState.queryKey === quickAddQueryKey) {
-			return undefined;
-		}
-
-		let isCurrent = true;
-
-		getQuickAddItems(supabase)
-			.then((loadedItems) => {
-				if (!isCurrent) {
-					return;
-				}
-
-				setQuickAddState({
-					status: "success",
-					queryKey: quickAddQueryKey,
-					items: loadedItems,
-					errorMessage: null,
-				});
-			})
-			.catch(() => {
-				if (!isCurrent) {
-					return;
-				}
-
-				setQuickAddState({
-					status: "error",
-					queryKey: quickAddQueryKey,
-					items: [],
-					errorMessage:
-						"We couldn't load your quick adds. Refresh the page and try again.",
-				});
-			});
-
-		return () => {
-			isCurrent = false;
-		};
-	}, [supabase, quickAddQueryKey, quickAddState.queryKey]);
-
 	const handleAddItem = async (item) => {
+		const sync = getSession();
+		if (!sync) return false;
 		try {
-			const result = await addQuickAddItem(supabase, item);
-
-			if (result.action === "updated") {
-				updateQuickAddItems((prevItems) =>
-					prevItems.map((currentItem) =>
-						currentItem.id === result.id
-							? {
-									...currentItem,
-									quantity: result.quantity,
-									note: result.note ?? currentItem.note ?? "",
-								}
-							: currentItem,
-					),
-				);
-
-				notify({
-					title: "Quick add updated",
-					message: `${item.name} is now quantity ${result.quantity}.`,
-					type: "success",
-				});
-
-				return true;
-			}
-
-			const newItem = {
-				...item,
-				id: result.id,
-				quantity: result.quantity,
-				note: result.note ?? item.note ?? "",
-			};
-
-			updateQuickAddItems((prevItems) => [...prevItems, newItem]);
+			const {
+				value: { action, ...savedItem },
+			} = await sync.mutate(() => addQuickAddItem(supabase, item));
+			if (!sync.isCurrent()) return false;
 
 			notify({
-				title: "Quick add saved",
-				message: `${item.name} was added to your quick adds.`,
+				title: action === "updated" ? "Quick add updated" : "Quick add saved",
+				message:
+					action === "updated"
+						? `${savedItem.name} is now quantity ${savedItem.quantity}.`
+						: `${savedItem.name} was added to your quick adds.`,
 				type: "success",
 			});
 
 			return true;
 		} catch (error) {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't save quick add",
 				message: getFriendlyErrorMessage(
@@ -173,12 +89,11 @@ export function useQuickAddPage({
 	};
 
 	const handleRemoveItem = async (removedItem) => {
+		const sync = getSession();
+		if (!sync) return false;
 		try {
-			await removeQuickAddItem(supabase, removedItem.id);
-
-			updateQuickAddItems((prevItems) =>
-				prevItems.filter((item) => item.id !== removedItem.id),
-			);
+			await sync.mutate(() => removeQuickAddItem(supabase, removedItem.id));
+			if (!sync.isCurrent()) return false;
 
 			notify({
 				title: "Quick add deleted",
@@ -188,6 +103,7 @@ export function useQuickAddPage({
 
 			return true;
 		} catch {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't delete quick add",
 				message: `There was a problem removing ${removedItem.name} from your quick adds.`,
@@ -199,23 +115,13 @@ export function useQuickAddPage({
 	};
 
 	const handleChangeQuantity = async (updatedItem, delta) => {
+		const sync = getSession();
+		if (!sync) return false;
 		try {
-			const result = await changeQuickAddQuantity(
-				supabase,
-				updatedItem.id,
-				delta,
+			const { value: result } = await sync.mutate(() =>
+				changeQuickAddQuantity(supabase, updatedItem.id, delta),
 			);
-
-			updateQuickAddItems((prevItems) =>
-				prevItems.map((item) =>
-					item.id === updatedItem.id
-						? {
-								...item,
-								quantity: result.quantity,
-							}
-						: item,
-				),
-			);
+			if (!sync.isCurrent()) return false;
 
 			notify({
 				title: "Quantity updated",
@@ -225,6 +131,7 @@ export function useQuickAddPage({
 
 			return true;
 		} catch (error) {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't update quantity",
 				message: getFriendlyErrorMessage(
@@ -239,6 +146,8 @@ export function useQuickAddPage({
 	};
 
 	const handleAddToShoppingList = async (item) => {
+		const sync = getSession();
+		if (!sync) return false;
 		if (!orgId || !activeListId) {
 			notify({
 				title: "No shopping list selected",
@@ -255,6 +164,7 @@ export function useQuickAddPage({
 				item.id,
 				activeListId,
 			);
+			if (!sync.isCurrent()) return false;
 
 			notify({
 				title: "Sent to shopping list",
@@ -266,6 +176,7 @@ export function useQuickAddPage({
 
 			return true;
 		} catch (error) {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't send item",
 				message: getFriendlyErrorMessage(
@@ -279,17 +190,20 @@ export function useQuickAddPage({
 		}
 	};
 
-	const handleUpdateQuickAddItem = async (itemId, updatedItem) => {
+	const handleUpdateQuickAddItem = async (
+		itemId,
+		updatedItem,
+		expectedUpdatedAt,
+	) => {
+		const sync = getSession();
+		if (!sync) return false;
 		try {
 			const currentItem = items.find((item) => item.id === itemId);
 
-			const savedItem = await updateQuickAddItem(supabase, itemId, updatedItem);
-
-			updateQuickAddItems((prevItems) =>
-				prevItems.map((item) =>
-					item.id === itemId ? { ...item, ...savedItem } : item,
-				),
+			const { value: savedItem } = await sync.mutate(() =>
+				updateQuickAddItem(supabase, itemId, updatedItem, expectedUpdatedAt),
 			);
+			if (!sync.isCurrent()) return false;
 
 			const nameChanged = currentItem?.name !== savedItem.name;
 
@@ -311,6 +225,7 @@ export function useQuickAddPage({
 
 			return true;
 		} catch (error) {
+			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't update quick add",
 				message: getFriendlyErrorMessage(
@@ -330,6 +245,8 @@ export function useQuickAddPage({
 		isLoading,
 		hasError,
 		errorMessage,
+		syncError,
+		refresh,
 		items,
 		handleAddItem,
 		handleRemoveItem,

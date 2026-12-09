@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { createServerSupabaseClient } from "@/app/_lib/supabaseServer";
 import { getShoppingList } from "@/app/_services/item-service";
 import { getLists } from "@/app/_services/list-service";
+import { resolveActiveList } from "@/app/_utils/listSelection";
 import HouseholdRequired from "@/app/components/molecules/householdRequired";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
 import GroceryPageShell from "@/app/components/templates/groceryPageShell";
@@ -18,9 +19,10 @@ function getRequestedListId(value) {
 }
 
 export default async function ShoppingListData({ searchParams }) {
-	const { isAuthenticated, orgId, getToken, redirectToSignIn } = await auth();
+	const { isAuthenticated, orgId, userId, getToken, redirectToSignIn } =
+		await auth();
 
-	if (!isAuthenticated) {
+	if (!isAuthenticated || !userId) {
 		return redirectToSignIn();
 	}
 
@@ -47,21 +49,19 @@ export default async function ShoppingListData({ searchParams }) {
 	const supabase = createServerSupabaseClient(token);
 
 	try {
-		const lists = await getLists(supabase);
+		const lists = await getLists(supabase, orgId);
 
-		const requestedList = lists.find((list) => list.id === requestedListId);
-
-		const activeList = requestedList ?? lists[0] ?? null;
+		const activeList = resolveActiveList(lists, requestedListId);
 
 		const items = activeList
-			? await getShoppingList(supabase, activeList.id)
+			? await getShoppingList(supabase, activeList.id, orgId)
 			: [];
 
 		return (
 			<ShoppingListClient
-				key={orgId}
+				key={`${orgId}:${userId}`}
 				orgId={orgId}
-				requestedListId={requestedListId}
+				userId={userId}
 				initialLists={lists}
 				initialActiveListId={activeList?.id ?? null}
 				initialItems={items}

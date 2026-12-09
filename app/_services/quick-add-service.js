@@ -1,39 +1,5 @@
-import {
-	isValidItemCategory,
-	normalizeItemNameKey,
-} from "../_utils/itemCategory";
-
-function normalizeQuickAddItem(item) {
-	const name = item.name?.trim();
-
-	if (!name) {
-		throw new Error("Item name is required.");
-	}
-
-	const quantity = Number(item.quantity);
-
-	if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
-		throw new Error("Quantity must be a whole number between 1 and 99.");
-	}
-
-	const category = item.category?.trim().toLowerCase();
-
-	if (!category) {
-		throw new Error("Category is required.");
-	}
-
-	if (!isValidItemCategory(category)) {
-		throw new Error("Invalid category.");
-	}
-
-	return {
-		name,
-		name_key: normalizeItemNameKey(name),
-		quantity,
-		category,
-		note: item.note?.trim() ?? "",
-	};
-}
+import { normalizeItemFields } from "../_utils/itemValidation";
+import { mapItemRow } from "./item-service";
 
 function mapQuickAddRow(row) {
 	return {
@@ -42,18 +8,7 @@ function mapQuickAddRow(row) {
 		quantity: row.quantity,
 		category: row.category,
 		note: row.note ?? "",
-	};
-}
-
-function mapShoppingListRow(row) {
-	return {
-		id: row.id,
-		name: row.name,
-		quantity: row.quantity,
-		category: row.category,
-		note: row.note ?? "",
-		completed: row.completed,
-		updatedAt: row.updated_at,
+		updatedAt: row.updated_at ?? null,
 	};
 }
 
@@ -65,10 +20,15 @@ function throwFriendlyDuplicateError(error) {
 	throw error;
 }
 
-export async function getQuickAddItems(supabase) {
+export async function getQuickAddItems(supabase, userId) {
+	if (!userId) {
+		throw new Error("User ID is required.");
+	}
+
 	const { data, error } = await supabase
 		.from("quick_add_items")
-		.select("id, name, quantity, category, note")
+		.select("id, name, quantity, category, note, updated_at")
+		.eq("user_id", userId)
 		.order("category", { ascending: true })
 		.order("name", { ascending: true });
 
@@ -80,54 +40,15 @@ export async function getQuickAddItems(supabase) {
 }
 
 export async function addQuickAddItem(supabase, item) {
-	const normalizedItem = normalizeQuickAddItem(item);
-
-	const { data: existingItem, error: findError } = await supabase
-		.from("quick_add_items")
-		.select("id, quantity, note")
-		.eq("name_key", normalizedItem.name_key)
-		.maybeSingle();
-
-	if (findError) {
-		throw findError;
-	}
-
-	if (existingItem) {
-		const newQuantity = existingItem.quantity + normalizedItem.quantity;
-
-		if (newQuantity > 99) {
-			throw new Error("Quantity must stay between 1 and 99.");
-		}
-
-		const nextNote = normalizedItem.note || existingItem.note || "";
-
-		const { data, error } = await supabase
-			.from("quick_add_items")
-			.update({
-				quantity: newQuantity,
-				note: nextNote,
-				updated_at: new Date().toISOString(),
-			})
-			.eq("id", existingItem.id)
-			.select("id, quantity, note")
-			.single();
-
-		if (error) {
-			throw error;
-		}
-
-		return {
-			id: data.id,
-			action: "updated",
-			quantity: data.quantity,
-			note: data.note ?? "",
-		};
-	}
+	const normalizedItem = normalizeItemFields(item);
 
 	const { data, error } = await supabase
-		.from("quick_add_items")
-		.insert(normalizedItem)
-		.select("id, quantity, note")
+		.rpc("add_or_increment_quick_add_item", {
+			p_name: normalizedItem.name,
+			p_quantity: normalizedItem.quantity,
+			p_category: normalizedItem.category,
+			p_note: normalizedItem.note,
+		})
 		.single();
 
 	if (error) {
@@ -135,10 +56,8 @@ export async function addQuickAddItem(supabase, item) {
 	}
 
 	return {
-		id: data.id,
-		action: "created",
-		quantity: data.quantity,
-		note: data.note ?? "",
+		...mapQuickAddRow(data),
+		action: data.action,
 	};
 }
 
@@ -147,16 +66,18 @@ export async function removeQuickAddItem(supabase, itemId) {
 		throw new Error("Item ID is required.");
 	}
 
-	const { error } = await supabase
+	const { data, error } = await supabase
 		.from("quick_add_items")
 		.delete()
-		.eq("id", itemId);
+		.eq("id", itemId)
+		.select("id")
+		.single();
 
 	if (error) {
 		throw error;
 	}
 
-	return itemId;
+	return data.id;
 }
 
 export async function changeQuickAddQuantity(supabase, itemId, delta) {
@@ -168,46 +89,37 @@ export async function changeQuickAddQuantity(supabase, itemId, delta) {
 		throw new Error("Item ID is required.");
 	}
 
-	const { data: currentItem, error: findError } = await supabase
-		.from("quick_add_items")
-		.select("quantity")
-		.eq("id", itemId)
-		.single();
-
-	if (findError) {
-		throw findError;
-	}
-
-	const newQuantity = currentItem.quantity + delta;
-
-	if (newQuantity < 1 || newQuantity > 99) {
-		throw new Error("Quantity must stay between 1 and 99.");
-	}
-
-	const { error } = await supabase
-		.from("quick_add_items")
-		.update({
-			quantity: newQuantity,
-			updated_at: new Date().toISOString(),
+	const { data, error } = await supabase
+		.rpc("change_quick_add_quantity", {
+			p_item_id: itemId,
+			p_delta: delta,
 		})
-		.eq("id", itemId);
+		.single();
 
 	if (error) {
 		throw error;
 	}
 
-	return {
-		id: itemId,
-		quantity: newQuantity,
-	};
+	return { id: data.id, quantity: data.quantity };
 }
 
-export async function updateQuickAddItem(supabase, itemId, item) {
+export async function updateQuickAddItem(
+	supabase,
+	itemId,
+	item,
+	expectedUpdatedAt,
+) {
 	if (!itemId) {
 		throw new Error("Item ID is required.");
 	}
 
-	const normalizedItem = normalizeQuickAddItem(item);
+	if (!expectedUpdatedAt) {
+		throw new Error(
+			"This item is out of date. Refresh the list and try again.",
+		);
+	}
+
+	const normalizedItem = normalizeItemFields(item);
 
 	const { data, error } = await supabase
 		.from("quick_add_items")
@@ -217,14 +129,20 @@ export async function updateQuickAddItem(supabase, itemId, item) {
 			quantity: normalizedItem.quantity,
 			category: normalizedItem.category,
 			note: normalizedItem.note,
-			updated_at: new Date().toISOString(),
 		})
 		.eq("id", itemId)
-		.select("id, name, quantity, category, note")
-		.single();
+		.eq("updated_at", expectedUpdatedAt)
+		.select("id, name, quantity, category, note, updated_at")
+		.maybeSingle();
 
 	if (error) {
 		throwFriendlyDuplicateError(error);
+	}
+
+	if (!data) {
+		throw new Error(
+			"Someone else changed or removed this item. Refresh the list and reopen the editor.",
+		);
 	}
 
 	return mapQuickAddRow(data);
@@ -250,5 +168,5 @@ export async function addQuickAddToShoppingList(supabase, quickAddId, listId) {
 		throw error;
 	}
 
-	return mapShoppingListRow(data);
+	return mapItemRow(data);
 }
