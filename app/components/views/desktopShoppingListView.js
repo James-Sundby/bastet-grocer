@@ -120,7 +120,11 @@ export default function DesktopShoppingListView({
 				onDeleteItem={
 					canDeleteItems ? shoppingList.handleRemoveItem : undefined
 				}
-				onCancelEdit={() => setSelectedItemId(null)}
+				onCancelEdit={() =>
+					setSelectedItemId((current) =>
+						current === selectedItem?.id ? null : current,
+					)
+				}
 				suggestCategory={suggestCategory}
 				rememberCategoryPreference={rememberCategoryPreference}
 				footer={sidebarFooter}

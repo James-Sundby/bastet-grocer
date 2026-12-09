@@ -7,14 +7,9 @@ import {
 	MinusIcon,
 	PlusIcon,
 } from "@/app/components/atoms/icons";
-import { CATEGORIES } from "@/app/constants/categories";
-
-const initialDraft = {
-	name: "",
-	quantity: 1,
-	categoryOverride: null,
-	note: "",
-};
+import { useItemForm } from "@/app/_hooks/useItemForm";
+import { getCategory } from "@/app/constants/categories";
+import { ItemCategoryField, ItemNoteField } from "./itemFields";
 
 export default function MobileNewItemForm({
 	onAddItem,
@@ -23,99 +18,25 @@ export default function MobileNewItemForm({
 }) {
 	const detailsId = useId();
 
-	const [draft, setDraft] = useState(initialDraft);
 	const [isExpanded, setIsExpanded] = useState(false);
-	const [isSubmitting, setIsSubmitting] = useState(false);
+	const {
+		draft,
+		category,
+		automaticCategory,
+		suggestion,
+		isAutomatic,
+		updateDraft,
+		changeQuantity,
+		canSubmit,
+		isSubmitting,
+		submit,
+	} = useItemForm({ suggestCategory, rememberCategoryPreference });
 
-	const defaultCategory = CATEGORIES[0]?.value ?? "";
-
-	const suggestion = draft.name.trim() ? suggestCategory?.(draft.name) : null;
-
-	const automaticCategory = suggestion?.category ?? defaultCategory;
-
-	const category = draft.categoryOverride ?? automaticCategory;
-
-	const categoryLabel =
-		CATEGORIES.find((item) => item.value === category)?.label ?? category;
-
-	const automaticCategoryLabel =
-		CATEGORIES.find((item) => item.value === automaticCategory)?.label ??
-		automaticCategory;
-
-	const isAutomatic = draft.categoryOverride === null;
-
-	const updateDraft = (field, value) => {
-		setDraft((current) => ({
-			...current,
-			[field]: value,
-		}));
-	};
-
-	const resetForm = (submittedDraft) => {
-		setDraft((current) =>
-			current === submittedDraft ? { ...initialDraft } : current,
-		);
-	};
-
-	const handleChangeQuantity = (amount) => {
-		setDraft((current) => ({
-			...current,
-			quantity: Math.min(99, Math.max(1, current.quantity + amount)),
-		}));
-	};
+	const categoryLabel = getCategory(category).label;
 
 	const handleSubmit = async (event) => {
 		event.preventDefault();
-
-		const trimmedName = draft.name.trim();
-
-		if (!trimmedName || isSubmitting) return;
-
-		const safeQuantity = Number(draft.quantity);
-
-		if (
-			!Number.isInteger(safeQuantity) ||
-			safeQuantity < 1 ||
-			safeQuantity > 99
-		) {
-			return;
-		}
-
-		const submittedDraft = draft;
-
-		const newItem = {
-			name: trimmedName,
-			quantity: safeQuantity,
-			category,
-			note: draft.note.trim(),
-			completed: false,
-		};
-
-		try {
-			setIsSubmitting(true);
-
-			const wasAdded = await onAddItem(newItem);
-
-			if (!wasAdded) return;
-
-			resetForm(submittedDraft);
-
-			void Promise.resolve()
-				.then(() =>
-					rememberCategoryPreference?.({
-						name: trimmedName,
-						category,
-						wasManuallySelected: !isAutomatic,
-					}),
-				)
-				.catch((error) => {
-					console.error("Unable to remember category preference", error);
-				});
-		} catch (error) {
-			console.error("Unable to add item", error);
-		} finally {
-			setIsSubmitting(false);
-		}
+		await submit((item) => onAddItem({ ...item, completed: false }));
 	};
 
 	return (
@@ -139,7 +60,7 @@ export default function MobileNewItemForm({
 				<button
 					type="submit"
 					aria-label={isSubmitting ? "Adding item" : "Add item"}
-					disabled={isSubmitting || !draft.name.trim()}
+					disabled={isSubmitting || !canSubmit}
 					className="btn btn-primary w-20 shrink-0"
 				>
 					{isSubmitting ? (
@@ -195,7 +116,7 @@ export default function MobileNewItemForm({
 									type="button"
 									aria-label="Decrease quantity"
 									disabled={draft.quantity <= 1}
-									onClick={() => handleChangeQuantity(-1)}
+									onClick={() => changeQuantity(-1)}
 									className="btn btn-square btn-soft btn-accent"
 								>
 									<MinusIcon />
@@ -212,7 +133,7 @@ export default function MobileNewItemForm({
 									type="button"
 									aria-label="Increase quantity"
 									disabled={draft.quantity >= 99}
-									onClick={() => handleChangeQuantity(1)}
+									onClick={() => changeQuantity(1)}
 									className="btn btn-square btn-soft btn-primary"
 								>
 									<PlusIcon />
@@ -220,53 +141,18 @@ export default function MobileNewItemForm({
 							</div>
 						</div>
 
-						<label className="flex min-w-0 flex-col gap-1">
-							<span className="text-sm font-semibold">Category</span>
-
-							<select
-								value={draft.categoryOverride ?? ""}
-								onChange={(event) =>
-									updateDraft("categoryOverride", event.target.value || null)
-								}
-								className="select w-full min-w-0 text-base"
-							>
-								<option value="">Auto — {automaticCategoryLabel}</option>
-
-								{CATEGORIES.map((item) => (
-									<option key={item.value} value={item.value}>
-										{item.label}
-									</option>
-								))}
-							</select>
-
-							{isAutomatic &&
-								suggestion &&
-								suggestion.source !== "fallback" && (
-									<span className="text-xs font-medium text-primary">
-										{suggestion.source === "preference"
-											? "Remembered for this household"
-											: "Suggested from the item name"}
-									</span>
-								)}
-						</label>
+						<ItemCategoryField
+							value={draft.categoryOverride}
+							onChange={(value) => updateDraft("categoryOverride", value)}
+							automaticCategory={automaticCategory}
+							suggestion={suggestion}
+						/>
 					</div>
 
-					<label className="flex flex-col gap-1">
-						<span className="flex items-center gap-2">
-							<span className="text-sm font-semibold">Note</span>
-
-							<span className="badge badge-sm badge-secondary">Optional</span>
-						</span>
-
-						<textarea
-							value={draft.note}
-							onChange={(event) => updateDraft("note", event.target.value)}
-							maxLength={120}
-							rows={2}
-							placeholder="Brand, flavour, backup choice..."
-							className="textarea w-full text-base"
-						/>
-					</label>
+					<ItemNoteField
+						value={draft.note}
+						onChange={(value) => updateDraft("note", value)}
+					/>
 				</fieldset>
 			)}
 		</form>

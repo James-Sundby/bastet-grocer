@@ -95,7 +95,11 @@ export default function DesktopQuickAddView({
 				onAddItem={quickAdds.handleAddItem}
 				onUpdateItem={quickAdds.handleUpdateQuickAddItem}
 				onDeleteItem={quickAdds.handleRemoveItem}
-				onCancelEdit={() => setSelectedItemId(null)}
+				onCancelEdit={() =>
+					setSelectedItemId((current) =>
+						current === selectedItem?.id ? null : current,
+					)
+				}
 				suggestCategory={suggestCategory}
 				rememberCategoryPreference={rememberCategoryPreference}
 				footer={sidebarFooter}

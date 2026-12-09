@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-import { CATEGORIES } from "@/app/constants/categories";
+import { useItemForm } from "@/app/_hooks/useItemForm";
+import ItemFields from "../molecules/itemFields";
 import { CancelIcon, PlusIcon, SaveIcon, TrashIcon } from "../atoms/icons";
 
 export default function ItemEditor({
@@ -16,115 +17,20 @@ export default function ItemEditor({
 	rememberCategoryPreference,
 }) {
 	const isEditing = Boolean(item);
-	const defaultCategory = CATEGORIES[0]?.value ?? "";
-
-	const [expectedUpdatedAt] = useState(() => item?.updatedAt ?? null);
-	const [name, setName] = useState(item?.name ?? "");
-	const [quantity, setQuantity] = useState(item?.quantity ?? 1);
-	const [category, setCategory] = useState(item?.category ?? defaultCategory);
-	const [note, setNote] = useState(item?.note ?? "");
-	const [hasSelectedCategory, setHasSelectedCategory] = useState(false);
-	const [isSaving, setIsSaving] = useState(false);
+	const form = useItemForm({ item, suggestCategory, rememberCategoryPreference });
 	const [isDeleting, setIsDeleting] = useState(false);
-
-	const currentSuggestion =
-		!isEditing && suggestCategory ? suggestCategory(name) : null;
-
-	const isShowingAutomaticSuggestion =
-		!isEditing &&
-		!hasSelectedCategory &&
-		Boolean(name.trim()) &&
-		currentSuggestion &&
-		currentSuggestion.category === category &&
-		currentSuggestion.source !== "fallback";
-
+	const isSaving = form.isSubmitting;
 	const isBusy = isSaving || isDeleting;
-
-	const handleNameChange = (event) => {
-		const nextName = event.target.value;
-
-		setName(nextName);
-
-		if (isEditing || hasSelectedCategory || !suggestCategory) {
-			return;
-		}
-
-		const suggestion = suggestCategory(nextName);
-
-		if (suggestion?.category) {
-			setCategory(suggestion.category);
-		}
-	};
-
-	const resetAddForm = () => {
-		setName("");
-		setQuantity(1);
-		setNote("");
-		setHasSelectedCategory(false);
-	};
 
 	const handleSubmit = async (event) => {
 		event.preventDefault();
+		if (isBusy) return;
 
-		const trimmedName = name.trim();
-		const safeQuantity = Number(quantity);
+		const succeeded = await form.submit((value, expectedUpdatedAt) =>
+			isEditing ? onUpdateItem(item.id, value, expectedUpdatedAt) : onAddItem(value),
+		);
 
-		if (
-			!trimmedName ||
-			!Number.isInteger(safeQuantity) ||
-			safeQuantity < 1 ||
-			safeQuantity > 99 ||
-			isBusy
-		) {
-			return;
-		}
-
-		const nextItem = {
-			name: trimmedName,
-			quantity: safeQuantity,
-			category,
-			note: note.trim(),
-		};
-
-		try {
-			setIsSaving(true);
-
-			if (isEditing) {
-				const succeeded = await onUpdateItem(
-					item.id,
-					nextItem,
-					expectedUpdatedAt,
-				);
-
-				if (succeeded !== false) {
-					onCancelEdit();
-				}
-
-				return;
-			}
-
-			const succeeded = await onAddItem(nextItem);
-
-			if (succeeded === false) {
-				return;
-			}
-
-			void Promise.resolve()
-				.then(() =>
-					rememberCategoryPreference?.({
-						name: trimmedName,
-						category,
-						wasManuallySelected: hasSelectedCategory,
-					}),
-				)
-				.catch((error) => {
-					console.error("Unable to remember category preference", error);
-				});
-
-			resetAddForm();
-		} finally {
-			setIsSaving(false);
-		}
+		if (isEditing && succeeded) onCancelEdit();
 	};
 
 	const handleDelete = async () => {
@@ -161,88 +67,14 @@ export default function ItemEditor({
 					</p>
 				</div>
 
-				<label className="flex w-full min-w-0 flex-col gap-1">
-					<span className="text-sm font-semibold">Item name</span>
-
-					<input
-						type="text"
-						required
-						maxLength={50}
-						value={name}
-						onChange={handleNameChange}
-						className="input w-full min-w-0 text-base"
-						placeholder="Milk, eggs, apples..."
-						disabled={isBusy}
-					/>
-				</label>
-
-				<div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2">
-					<label className="flex min-w-0 flex-col gap-1">
-						<span className="text-sm font-semibold">Qty</span>
-
-						<input
-							type="number"
-							min="1"
-							max="99"
-							required
-							value={quantity}
-							onChange={(event) => {
-								const value = event.target.valueAsNumber;
-
-								setQuantity(Number.isNaN(value) ? "" : value);
-							}}
-							className="input w-full min-w-0 text-base"
-							disabled={isBusy}
-						/>
-					</label>
-
-					<label className="flex min-w-0 flex-col gap-1">
-						<span className="text-sm font-semibold">Category</span>
-
-						<select
-							required
-							value={category}
-							onChange={(event) => {
-								setCategory(event.target.value);
-								setHasSelectedCategory(true);
-							}}
-							className="select w-full min-w-0 text-base"
-							disabled={isBusy}
-						>
-							{CATEGORIES.map((category) => (
-								<option key={category.value} value={category.value}>
-									{category.label}
-								</option>
-							))}
-						</select>
-					</label>
-				</div>
-
-				{isShowingAutomaticSuggestion && (
-					<p className="-mt-2 text-xs font-medium text-primary">
-						{currentSuggestion.source === "preference"
-							? "Remembered for this household"
-							: "Suggested from the item name"}
-					</p>
-				)}
-
-				<label className="flex w-full min-w-0 flex-col gap-1">
-					<span className="flex items-center gap-2">
-						<span className="text-sm font-semibold">Note</span>
-
-						<span className="badge badge-sm badge-secondary">Optional</span>
-					</span>
-
-					<textarea
-						value={note}
-						onChange={(event) => setNote(event.target.value)}
-						maxLength={120}
-						rows={3}
-						className="textarea w-full min-w-0 text-base"
-						placeholder="Brand, flavour, backup choice..."
-						disabled={isBusy}
-					/>
-				</label>
+				<ItemFields
+					draft={form.draft}
+					onChange={form.updateDraft}
+					automaticCategory={isEditing ? undefined : form.automaticCategory}
+					suggestion={form.suggestion}
+					disabled={isBusy}
+					noteRows={3}
+				/>
 
 				{isEditing ? (
 					<div className="grid grid-cols-2 gap-2">
@@ -259,7 +91,7 @@ export default function ItemEditor({
 						<button
 							type="submit"
 							className="btn btn-primary h-auto px-4 py-2"
-							disabled={isBusy}
+							disabled={isBusy || !form.canSubmit}
 						>
 							{isSaving ? copy.editSavingLabel : copy.editSubmitLabel}
 							<SaveIcon size="size-4" className="-translate-y-px" />
@@ -269,7 +101,7 @@ export default function ItemEditor({
 					<button
 						type="submit"
 						className="btn btn-primary h-auto w-full px-4 py-2"
-						disabled={isBusy}
+						disabled={isBusy || !form.canSubmit}
 					>
 						{isSaving ? copy.addSavingLabel : copy.addSubmitLabel}
 						<PlusIcon size="size-4" className="-translate-y-px" />

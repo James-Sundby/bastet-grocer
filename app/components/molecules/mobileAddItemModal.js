@@ -2,6 +2,7 @@
 
 import { useId, useRef } from "react";
 import Toast from "@/app/components/atoms/toast";
+import ModalHeader from "./modalHeader";
 import MobileNewItemForm from "./mobileNewItemForm";
 
 export default function MobileAddItemModal({
@@ -36,14 +37,10 @@ export default function MobileAddItemModal({
 				ref={modalRef}
 				className="modal modal-top"
 				aria-labelledby={titleId}
-				data-inline-toasts
+				data-inline-toasts={toasts ? "" : undefined}
 			>
 				<div className="modal-box flex w-full max-w-none flex-col p-0">
-					<header className="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 bg-base-200 px-4 py-3">
-						<h2 id={titleId} className="text-lg font-bold">
-							Adding Items to Shopping List
-						</h2>
-
+					<ModalHeader titleId={titleId} title="Adding Items to Shopping List">
 						<form method="dialog">
 							<button
 								type="submit"
@@ -52,7 +49,7 @@ export default function MobileAddItemModal({
 								Done
 							</button>
 						</form>
-					</header>
+					</ModalHeader>
 
 					<div className="flex flex-col gap-3 p-4">
 						<MobileNewItemForm

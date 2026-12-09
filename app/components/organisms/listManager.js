@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { EditIcon, TrashIcon } from "../atoms/icons";
 import Toast from "../atoms/toast";
+import ModalHeader from "../molecules/modalHeader";
 
 function ListNameForm({
 	label,
@@ -363,13 +364,10 @@ export default function ListManager({
 				}}
 			>
 				<div className="modal-box flex w-full max-w-none flex-col p-0 text-left sm:max-w-md">
-					<header className="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 bg-base-200 px-4 py-3">
-						<h2 id={titleId} className="text-lg font-bold">
-							{canManageLists
-								? "Manage Shopping Lists"
-								: "Select Shopping List"}
-						</h2>
-
+					<ModalHeader
+						titleId={titleId}
+						title={canManageLists ? "Manage Shopping Lists" : "Select Shopping List"}
+					>
 						<form method="dialog">
 							<button
 								type="submit"
@@ -379,7 +377,7 @@ export default function ListManager({
 								Done
 							</button>
 						</form>
-					</header>
+					</ModalHeader>
 
 					<div className="flex flex-col gap-4 p-4">
 						<section className="flex flex-col gap-2">

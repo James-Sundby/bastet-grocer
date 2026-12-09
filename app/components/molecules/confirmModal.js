@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { CancelIcon, TrashIcon } from "../atoms/icons";
 import Toast from "../atoms/toast";
+import ModalHeader from "./modalHeader";
 
 export default function ConfirmModal({
 	isOpen,
@@ -50,46 +50,36 @@ export default function ConfirmModal({
 				requestClose();
 			}}
 		>
-			<div className="modal-box border border-base-300 bg-base-100">
-				<h2 id={titleId} className="text-xl font-bold">
-					{title}
-				</h2>
-
-				<p id={messageId} className="mt-3 text-sm text-base-content/75">
-					{message}
-				</p>
-
-				<div className="modal-action">
-					<button
-						type="button"
-						className="btn btn-outline h-auto px-4 py-2 items-center"
-						onClick={requestClose}
-						disabled={isLoading}
-					>
-						{cancelLabel}
-						<CancelIcon size="size-4" />
-					</button>
-
-					<button
-						type="button"
-						className={`btn ${confirmButtonClass} h-auto px-4 py-2`}
-						onClick={onConfirm}
-						disabled={isLoading}
-					>
-						{isLoading ? "Working..." : confirmLabel}
-						<TrashIcon size="size-4" />
-					</button>
-				</div>
-
-				{toasts?.length > 0 && (
-					<div className="mt-3">
-						<Toast toasts={toasts} inline />
+			<div className="modal-box flex w-full max-w-md flex-col border border-base-300 bg-base-100 p-0">
+				<ModalHeader titleId={titleId} title={title} />
+				<div className="flex flex-col gap-4 p-4">
+					<p id={messageId} className="text-sm text-base-content/75">
+						{message}
+					</p>
+					<div className="grid grid-cols-2 gap-2">
+						<button
+							type="button"
+							className="btn btn-outline h-auto px-4 py-2"
+							onClick={requestClose}
+							disabled={isLoading}
+						>
+							{cancelLabel}
+						</button>
+						<button
+							type="button"
+							className={`btn ${confirmButtonClass} h-auto px-4 py-2`}
+							onClick={onConfirm}
+							disabled={isLoading}
+						>
+							{isLoading ? "Working..." : confirmLabel}
+						</button>
 					</div>
-				)}
+					<Toast toasts={toasts} inline />
+				</div>
 			</div>
 
 			<form method="dialog" className="modal-backdrop">
-				<button type="button" onClick={requestClose} disabled={isLoading}>
+				<button type="button" aria-label="Close confirmation" onClick={requestClose} disabled={isLoading}>
 					Close
 				</button>
 			</form>

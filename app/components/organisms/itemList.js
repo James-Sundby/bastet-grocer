@@ -56,30 +56,25 @@ export default function ItemList({
 
 	return (
 		<section className="w-full space-y-4">
-			<div
-				role="tablist"
-				className="tabs tabs-box flex w-full flex-nowrap gap-2 rounded-box bg-base-300 p-2"
-			>
-				<input
-					type="radio"
-					name={`${sortGroupId}-sort-options`}
-					role="tab"
-					className="tab h-auto w-1/2 px-4 py-2 font-bold "
-					aria-label="Sort by Department"
-					checked={sortBy === "category"}
-					onChange={() => setSortBy("category")}
-				/>
-
-				<input
-					type="radio"
-					name={`${sortGroupId}-sort-options`}
-					role="tab"
-					className="tab h-auto w-1/2 px-4 py-2 font-bold "
-					aria-label="Sort by Name"
-					checked={sortBy === "name"}
-					onChange={() => setSortBy("name")}
-				/>
-			</div>
+			<fieldset className="flex w-full gap-2 rounded-box bg-base-300 p-2">
+				<legend className="sr-only">Sort items by</legend>
+				{[
+					{ value: "category", label: "Department" },
+					{ value: "name", label: "Name" },
+				].map(({ value, label }) => (
+					<label key={value} className="flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-field px-4 py-2 font-bold has-checked:bg-base-100 has-focus-visible:outline-2 has-focus-visible:outline-primary">
+						<input
+							type="radio"
+							name={`${sortGroupId}-sort-options`}
+							className="sr-only"
+							value={value}
+							checked={sortBy === value}
+							onChange={() => setSortBy(value)}
+						/>
+						{label}
+					</label>
+				))}
+			</fieldset>
 
 			{itemsData.length === 0 ? (
 				<div className="rounded-box border border-dashed border-base-300 bg-base-100 p-6 text-center text-base-content/70">
