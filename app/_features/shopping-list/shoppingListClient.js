@@ -71,6 +71,7 @@ export default function ShoppingListClient({
 		onCreateList: handleCreateList,
 		onRenameList: handleRenameList,
 		onDeleteList: handleDeleteList,
+		toasts,
 	};
 
 	const requestDeleteAll = () => {

@@ -114,7 +114,7 @@ export default function Landing() {
 					</div>
 
 					<section
-						className="w-full rounded-md border border-base-300 bg-base-100 p-4 shadow-lg md:p-5"
+						className="w-full rounded-box border border-base-300 bg-base-100 p-4 shadow-lg md:p-5"
 						aria-label="Sample grocery list preview"
 					>
 						<div className="flex items-start">

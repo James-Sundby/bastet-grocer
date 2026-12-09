@@ -38,29 +38,31 @@ export default function MobileAddItemModal({
 				aria-labelledby={titleId}
 				data-inline-toasts
 			>
-				<div className="modal-box flex w-full max-w-none flex-col gap-3 p-4">
-					<div className="flex items-center justify-between border-b border-base-300 pb-3">
+				<div className="modal-box flex w-full max-w-none flex-col p-0">
+					<header className="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 bg-base-200 px-4 py-3">
 						<h2 id={titleId} className="text-lg font-bold">
-							Adding Items
+							Adding Items to Shopping List
 						</h2>
 
 						<form method="dialog">
 							<button
 								type="submit"
-								className="btn btn-outline btn-sm h-auto px-4 py-2"
+								className="btn btn-neutral h-auto px-4 py-2"
 							>
 								Done
 							</button>
 						</form>
+					</header>
+
+					<div className="flex flex-col gap-3 p-4">
+						<MobileNewItemForm
+							onAddItem={onAddItem}
+							suggestCategory={suggestCategory}
+							rememberCategoryPreference={rememberCategoryPreference}
+						/>
+
+						<Toast toasts={toasts} inline />
 					</div>
-
-					<MobileNewItemForm
-						onAddItem={onAddItem}
-						suggestCategory={suggestCategory}
-						rememberCategoryPreference={rememberCategoryPreference}
-					/>
-
-					<Toast toasts={toasts} inline />
 				</div>
 
 				<form method="dialog" className="modal-backdrop">

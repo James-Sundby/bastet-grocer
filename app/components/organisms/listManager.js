@@ -142,7 +142,7 @@ export default function ListManager({
 
 			<dialog
 				ref={modalRef}
-				className="modal"
+				className="modal modal-top sm:modal-middle"
 				aria-labelledby={titleId}
 				data-inline-toasts={toasts ? "" : undefined}
 				onClose={() => setIsConfirmingDelete(false)}
@@ -152,7 +152,7 @@ export default function ListManager({
 					}
 				}}
 			>
-				<div className="modal-box max-h-[85dvh] w-[92vw] max-w-md overflow-y-auto text-left">
+				<div className="modal-box text-left">
 					<div>
 						<h3 id={titleId} className="text-xl font-bold">
 							Manage Shopping Lists

@@ -1,6 +1,12 @@
 "use client";
 
 import { useId, useState } from "react";
+import {
+	CloseIcon,
+	EditIcon,
+	MinusIcon,
+	PlusIcon,
+} from "@/app/components/atoms/icons";
 import { CATEGORIES } from "@/app/constants/categories";
 
 const initialDraft = {
@@ -141,13 +147,13 @@ export default function MobileNewItemForm({
 							className="loading loading-spinner loading-sm"
 						/>
 					) : (
-						"+ Add"
+						"Add"
 					)}
 				</button>
 			</div>
 
 			<div className="flex items-center justify-between gap-2">
-				<span className="text-xs text-base-content/70">
+				<span className="text-sm text-base-content/70">
 					Qty: {draft.quantity}
 					{" · "}
 					{draft.name.trim() || !isAutomatic ? categoryLabel : "Auto category"}
@@ -161,7 +167,11 @@ export default function MobileNewItemForm({
 					onClick={() => setIsExpanded((current) => !current)}
 					className="btn btn-outline btn-sm h-auto shrink-0 px-4 py-2"
 				>
-					Details {isExpanded ? "▴" : "▾"}
+					{isExpanded ? (
+						<CloseIcon className="size-4" />
+					) : (
+						<EditIcon className="size-4" />
+					)}
 				</button>
 			</div>
 
@@ -183,14 +193,14 @@ export default function MobileNewItemForm({
 									aria-label="Decrease quantity"
 									disabled={draft.quantity <= 1}
 									onClick={() => handleChangeQuantity(-1)}
-									className="btn btn-square btn-accent"
+									className="btn btn-square btn-soft btn-accent"
 								>
-									-
+									<MinusIcon />
 								</button>
 
 								<div
 									aria-live="polite"
-									className="flex min-w-0 flex-1 items-center justify-center rounded border border-base-300 font-semibold"
+									className="flex min-w-0 flex-1 items-center justify-center rounded-field border border-base-300 font-semibold"
 								>
 									{draft.quantity}
 								</div>
@@ -200,9 +210,9 @@ export default function MobileNewItemForm({
 									aria-label="Increase quantity"
 									disabled={draft.quantity >= 99}
 									onClick={() => handleChangeQuantity(1)}
-									className="btn btn-square btn-primary"
+									className="btn btn-square btn-soft btn-primary"
 								>
-									+
+									<PlusIcon />
 								</button>
 							</div>
 						</div>

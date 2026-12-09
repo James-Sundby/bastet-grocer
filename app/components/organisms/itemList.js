@@ -58,7 +58,7 @@ export default function ItemList({
 		<section className="w-full space-y-4">
 			<div
 				role="tablist"
-				className="tabs tabs-box flex w-full flex-nowrap rounded-md bg-base-300 p-1"
+				className="tabs tabs-box flex w-full flex-nowrap rounded-box bg-base-300 p-1"
 			>
 				<input
 					type="radio"
