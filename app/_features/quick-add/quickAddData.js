@@ -3,9 +3,9 @@ import { auth } from "@clerk/nextjs/server";
 import { createServerSupabaseClient } from "@/app/_lib/supabaseServer";
 import { getLists } from "@/app/_services/list-service";
 import { getQuickAddItems } from "@/app/_services/quick-add-service";
-import HouseholdRequired from "@/app/components/molecules/householdRequired";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
 import GroceryPageShell from "@/app/components/templates/groceryPageShell";
+import HouseholdRequired from "@/app/components/views/householdSetup";
 
 import QuickAddClient from "./quickAddClient";
 

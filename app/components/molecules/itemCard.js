@@ -1,17 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { CATEGORIES } from "@/app/constants/categories";
+import { useId, useState } from "react";
+import { getItemFormValue } from "@/app/_utils/itemForm";
 import CategoryBadge from "../atoms/categoryBadge";
-import {
-	AddtoCartIcon,
-	CancelIcon,
-	CloseIcon,
-	EditIcon,
-	SaveIcon,
-	SettingsIcon,
-	TrashIcon,
-} from "../atoms/icons";
+import { CloseIcon, EditIcon, SettingsIcon, TrashIcon } from "../atoms/icons";
+import ItemFields from "./itemFields";
+import QuantityStepper from "./quantityStepper";
 
 export default function ItemCard({
 	id,
@@ -24,6 +18,7 @@ export default function ItemCard({
 	onDelete,
 	onStatusChange,
 	onAdd,
+	targetListTitle,
 	onIncrement,
 	onDecrement,
 	onUpdate,
@@ -32,7 +27,7 @@ export default function ItemCard({
 	const editableItem = { name, quantity, category, note };
 	const item = { id, ...editableItem };
 	const itemRef = { id, name };
-	const actionsId = `item-actions-${id}`;
+	const actionsId = useId();
 
 	const [actionMode, setActionMode] = useState("closed");
 	const [isSaving, setIsSaving] = useState(false);
@@ -69,18 +64,10 @@ export default function ItemCard({
 	};
 
 	const handleCheckboxChange = (event) => {
-		event.stopPropagation();
 		onStatusChange?.(id, event.target.checked);
 	};
 
 	const handleCardClick = () => {
-		onStatusChange?.(id, !completed);
-	};
-
-	const handleCardKeyDown = (event) => {
-		if (event.key !== "Enter" && event.key !== " ") return;
-
-		event.preventDefault();
 		onStatusChange?.(id, !completed);
 	};
 
@@ -119,33 +106,16 @@ export default function ItemCard({
 		event.preventDefault();
 		event.stopPropagation();
 
-		const trimmedName = draftItem.name.trim();
-		const safeQuantity = Number(draftItem.quantity);
-
-		if (
-			!trimmedName ||
-			!Number.isInteger(safeQuantity) ||
-			safeQuantity < 1 ||
-			safeQuantity > 99
-		) {
-			return;
-		}
+		if (isSaving || !onUpdate) return;
+		const value = getItemFormValue(draftItem, draftItem.category);
+		if (!value) return;
 
 		try {
 			setIsSaving(true);
 
-			const wasUpdated = await onUpdate?.(
-				id,
-				{
-					...draftItem,
-					name: trimmedName,
-					quantity: safeQuantity,
-					note: draftItem.note.trim(),
-				},
-				expectedUpdatedAt,
-			);
+			const wasUpdated = await onUpdate(id, value, expectedUpdatedAt);
 
-			if (wasUpdated !== false) {
+			if (wasUpdated) {
 				setActionMode("closed");
 			}
 		} finally {
@@ -153,138 +123,138 @@ export default function ItemCard({
 		}
 	};
 
-	return (
-		<li>
-			<article
-				onClick={isShopping ? handleCardClick : undefined}
-				onKeyDown={isShopping ? handleCardKeyDown : undefined}
-				tabIndex={isShopping ? 0 : undefined}
-				role={isShopping ? "button" : undefined}
-				aria-label={
-					isShopping
-						? `${name}, quantity ${quantity}, ${
-								completed ? "in cart" : "not in cart"
-							}`
-						: undefined
-				}
-				className={`card card-sm border border-base-300 bg-base-100 shadow-sm transition ${
-					completed ? "opacity-60" : ""
-				} ${isShopping ? "cursor-pointer active:bg-base-200" : ""}`}
-			>
-				<div className="card-body">
-					{isShopping ? (
-						<div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2">
-							<div className="min-w-0">
-								<h2
-									className={`wrap-break-word text-3xl font-bold ${
-										completed ? "line-through" : ""
-									}`}
+	if (isShopping) {
+		return (
+			<li>
+				<button
+					type="button"
+					onClick={handleCardClick}
+					aria-pressed={completed}
+					aria-label={`${name}, quantity ${quantity}`}
+					className={`card card-sm w-full cursor-pointer border border-base-300 bg-base-100 text-left shadow-sm transition active:bg-base-200 ${completed ? "opacity-60" : ""}`}
+				>
+					<span className="card-body gap-3 p-4">
+						<span className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2">
+							<span className="min-w-0">
+								<span
+									className={`block wrap-break-word text-3xl font-bold leading-tight ${completed ? "line-through" : ""}`}
 								>
 									{name}
-								</h2>
-
+								</span>
 								<span className="badge badge-primary badge-lg mt-2 h-auto px-3 py-1">
 									Need <span className="font-bold">{quantity}</span>
 								</span>
-							</div>
-
-							<CategoryBadge category={item.category} />
-
+							</span>
+							<span className="flex min-w-0 max-w-28 justify-end">
+								<CategoryBadge category={category} />
+							</span>
 							{note && (
-								<p className="col-span-2 text-sm font-medium text-base-content/70">
+								<span className="col-span-2 wrap-break-word text-sm font-medium text-base-content/70">
 									{note}
-								</p>
+								</span>
 							)}
-						</div>
-					) : (
-						<div className="flex items-start justify-between gap-3">
-							<div className="min-w-0 flex-1">
-								<div className="flex items-start gap-3">
-									{isList && (
-										<input
-											type="checkbox"
-											id={`checkbox-${id}`}
-											className="checkbox checkbox-primary checkbox-xl shrink-0"
-											checked={completed}
-											onChange={handleCheckboxChange}
-											onClick={(event) => event.stopPropagation()}
-											aria-label={`Mark ${name} as in the cart`}
-											title={`Mark ${name} as in the cart`}
-										/>
-									)}
+						</span>
+					</span>
+				</button>
+			</li>
+		);
+	}
 
-									<div className="min-w-0">
-										<h2
-											className={`wrap-break-word text-2xl font-bold ${
-												completed ? "line-through" : ""
-											}`}
-										>
-											{name}
-										</h2>
-
-										<div className="mt-2 flex flex-wrap gap-2">
-											<span className="badge badge-neutral badge-outline">
-												Qty: <span className="font-bold">{quantity}</span>
-											</span>
-
-											<CategoryBadge category={item.category} />
-										</div>
-
-										{note && (
-											<p className="mt-2 text-sm text-base-content/70">
-												{note}
-											</p>
-										)}
-									</div>
-								</div>
-							</div>
-
-							<div className="flex shrink-0 items-center gap-2">
-								{isQuickAdd && (
-									<button
-										type="button"
-										aria-label={`Add ${name} to shopping list`}
-										title={`Add ${name} to shopping list`}
-										className="btn btn-primary btn-sm h-auto px-4 py-2"
-										onClick={handleAdd}
-									>
-										<AddtoCartIcon size="size-4" />
-										Add to Cart
-									</button>
+	return (
+		<li>
+			<article
+				className={`card card-sm border border-base-300 bg-base-100 shadow-sm transition ${completed ? "opacity-60" : ""}`}
+			>
+				<div className="card-body gap-3 p-4">
+					<div className="flex items-start justify-between gap-3">
+						<div className="min-w-0 flex-1">
+							<div className="flex items-start gap-3">
+								{isList && (
+									<input
+										type="checkbox"
+										className="checkbox checkbox-primary checkbox-xl shrink-0"
+										checked={completed}
+										onChange={handleCheckboxChange}
+										aria-label={`${name}, in cart`}
+										title={
+											completed
+												? `Remove ${name} from the cart`
+												: `Mark ${name} as in the cart`
+										}
+									/>
 								)}
 
-								<button
-									type="button"
-									aria-expanded={isActionsOpen}
-									aria-controls={actionsId}
-									aria-label={
-										isActionsOpen
-											? `Close ${name} options`
-											: `Open ${name} options`
-									}
-									title={
-										isActionsOpen
-											? `Close ${name} options`
-											: `Open ${name} options`
-									}
-									onClick={handleToggleActions}
-									className="btn btn-ghost btn-sm h-auto px-2 py-2"
-								>
-									{isActionsOpen ? (
-										<CloseIcon size="size-4" />
-									) : (
-										<SettingsIcon size="size-4" />
+								<div className="min-w-0">
+									<h2
+										className={`wrap-break-word text-2xl font-bold leading-tight ${
+											completed ? "line-through" : ""
+										}`}
+									>
+										{name}
+									</h2>
+
+									<div className="mt-2 flex flex-wrap gap-2">
+										<span className="badge badge-soft badge-neutral h-auto min-h-6 max-w-full px-2 py-0.5 text-left">
+											Qty: <span className="font-bold">{quantity}</span>
+										</span>
+
+										<CategoryBadge category={item.category} />
+									</div>
+
+									{note && (
+										<p className="mt-2 wrap-break-word text-sm text-base-content/70">
+											{note}
+										</p>
 									)}
-								</button>
+								</div>
 							</div>
 						</div>
-					)}
+
+						<div className="flex shrink-0 items-center gap-2">
+							{isQuickAdd && (
+								<button
+									type="button"
+									aria-label={`Add ${name} to ${targetListTitle ?? "shopping list"}`}
+									title={`Add ${name} to ${targetListTitle ?? "shopping list"}`}
+									className="btn btn-soft btn-primary min-w-16 shrink-0"
+									onClick={handleAdd}
+									disabled={!onAdd || isSaving}
+								>
+									Add
+								</button>
+							)}
+							<button
+								type="button"
+								aria-expanded={isActionsOpen}
+								aria-controls={isActionsOpen ? actionsId : undefined}
+								aria-label={
+									isActionsOpen
+										? `Close ${name} options`
+										: `Open ${name} options`
+								}
+								title={
+									isActionsOpen
+										? `Close ${name} options`
+										: `Open ${name} options`
+								}
+								onClick={handleToggleActions}
+								disabled={isSaving}
+								className={`btn btn-square shrink-0 ${isActionsOpen ? "btn-neutral" : "btn-soft btn-neutral"}`}
+							>
+								{isActionsOpen ? (
+									<CloseIcon size="size-4" />
+								) : (
+									<SettingsIcon size="size-4" />
+								)}
+							</button>
+						</div>
+					</div>
 				</div>
 
-				{isActionsOpen && !isShopping && (
+				{isActionsOpen && (
 					<div
 						id={actionsId}
-						className="border-t border-base-300 bg-base-200/40 px-4 pt-3 pb-4"
+						className="border-t border-base-300 bg-base-200/40 p-4"
 					>
 						{isEditMode ? (
 							<ItemEditForm
@@ -299,45 +269,35 @@ export default function ItemCard({
 								{onUpdate && (
 									<button
 										type="button"
-										className="btn btn-outline btn-sm h-auto px-4 py-2"
+										aria-label={`Edit ${name}`}
+										title={`Edit ${name}`}
+										className="btn btn-soft btn-neutral btn-square shrink-0"
 										onClick={startEditMode}
 									>
 										<EditIcon size="size-4" />
-										Edit
 									</button>
 								)}
 
-								{onIncrement && (
-									<button
-										type="button"
-										aria-label={`Increase quantity of ${name}`}
-										className="btn btn-primary btn-sm h-auto px-4 py-2"
-										onClick={handleIncrement}
-									>
-										+ 1
-									</button>
-								)}
-
-								{onDecrement && quantity > 1 && (
-									<button
-										type="button"
-										aria-label={`Decrease quantity of ${name}`}
-										className="btn btn-accent btn-sm h-auto px-4 py-2"
-										onClick={handleDecrement}
-									>
-										- 1
-									</button>
+								{(onIncrement || onDecrement) && (
+									<div className="w-32 shrink-0">
+										<QuantityStepper
+											quantity={quantity}
+											label={`Quantity of ${name}`}
+											onDecrease={onDecrement ? handleDecrement : undefined}
+											onIncrease={onIncrement ? handleIncrement : undefined}
+										/>
+									</div>
 								)}
 
 								{onDelete && (
 									<button
 										type="button"
 										aria-label={`Delete ${name}`}
-										className="btn btn-error btn-sm ml-auto h-auto px-4 py-2"
+										title={`Delete ${name}`}
+										className="btn btn-error btn-outline btn-square ml-auto shrink-0"
 										onClick={handleDelete}
 									>
 										<TrashIcon size="size-4" />
-										Delete
 									</button>
 								)}
 							</div>
@@ -351,91 +311,34 @@ export default function ItemCard({
 
 function ItemEditForm({ draftItem, isSaving, onChange, onCancel, onSubmit }) {
 	return (
-		<form className="flex flex-col gap-4" onSubmit={onSubmit}>
-			<label className="flex w-full min-w-0 flex-col gap-1">
-				<span className="text-sm font-semibold">Item name</span>
+		<form className="flex flex-col gap-3" onSubmit={onSubmit}>
+			<ItemFields
+				draft={{ ...draftItem, categoryOverride: draftItem.category }}
+				onChange={(field, value) =>
+					onChange(field === "categoryOverride" ? "category" : field, value)
+				}
+				disabled={isSaving}
+				quantityStepper
+			/>
 
-				<input
-					type="text"
-					required
-					maxLength={50}
-					value={draftItem.name}
-					onChange={(event) => onChange("name", event.target.value)}
-					className="input w-full min-w-0 text-base"
-				/>
-			</label>
-
-			<div className="grid grid-cols-[5rem_1fr] gap-2">
-				<label className="flex min-w-0 flex-col gap-1">
-					<span className="text-sm font-semibold">Qty</span>
-
-					<input
-						type="number"
-						min="1"
-						max="99"
-						required
-						value={draftItem.quantity}
-						onChange={(event) => {
-							const value = event.target.valueAsNumber;
-							onChange("quantity", Number.isNaN(value) ? "" : value);
-						}}
-						className="input w-full min-w-0 text-base"
-					/>
-				</label>
-
-				<label className="flex min-w-0 flex-col gap-1">
-					<span className="text-sm font-semibold">Category</span>
-
-					<select
-						required
-						value={draftItem.category}
-						onChange={(event) => onChange("category", event.target.value)}
-						className="select w-full min-w-0 text-base"
-					>
-						{CATEGORIES.map((category) => (
-							<option key={category.value} value={category.value}>
-								{category.label}
-							</option>
-						))}
-					</select>
-				</label>
-			</div>
-
-			<label className="flex w-full min-w-0 flex-col gap-1">
-				<span className="flex items-center gap-2">
-					<span className="text-sm font-semibold">Note</span>
-
-					<span className="badge badge-sm badge-secondary">Optional</span>
-				</span>
-
-				<textarea
-					value={draftItem.note}
-					onChange={(event) => onChange("note", event.target.value)}
-					maxLength={120}
-					rows={2}
-					className="textarea w-full min-w-0 text-base"
-					placeholder="Brand, flavour, backup choice..."
-				/>
-			</label>
-
-			<div className="grid grid-cols-2 gap-2">
+			<div className="grid grid-cols-2 gap-2 border-t border-base-300 pt-3">
 				<button
 					type="button"
-					className="btn btn-outline btn-sm h-auto px-4 py-2"
+					className="btn btn-outline btn-neutral w-full"
 					onClick={onCancel}
 					disabled={isSaving}
 				>
 					Cancel
-					<CancelIcon size="size-4" />
 				</button>
 
 				<button
 					type="submit"
-					className="btn btn-primary btn-sm h-auto px-4 py-2"
-					disabled={isSaving}
+					className="btn btn-primary w-full"
+					disabled={
+						isSaving || !getItemFormValue(draftItem, draftItem.category)
+					}
 				>
 					{isSaving ? "Saving..." : "Save"}
-					<SaveIcon size="size-4" />
 				</button>
 			</div>
 		</form>

@@ -4,9 +4,9 @@ import { createServerSupabaseClient } from "@/app/_lib/supabaseServer";
 import { getShoppingList } from "@/app/_services/item-service";
 import { getLists } from "@/app/_services/list-service";
 import { resolveActiveList } from "@/app/_utils/listSelection";
-import HouseholdRequired from "@/app/components/molecules/householdRequired";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
 import GroceryPageShell from "@/app/components/templates/groceryPageShell";
+import HouseholdRequired from "@/app/components/views/householdSetup.js";
 
 import ShoppingListClient from "./shoppingListClient.js";
 

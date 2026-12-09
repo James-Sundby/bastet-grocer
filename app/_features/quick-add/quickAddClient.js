@@ -7,10 +7,10 @@ import { useItemCategoryPreferences } from "@/app/_hooks/useItemCategoryPreferen
 import { useQuickAddPage } from "@/app/_hooks/useQuickAddPage";
 import { useSupabaseClient } from "@/app/_hooks/useSupabaseClient";
 import { getHouseholdPermissions } from "@/app/_utils/householdPermissions";
-import { GroceryPageSkeleton } from "@/app/components/atoms/skeletons";
 import Toast from "@/app/components/atoms/toast";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
 import SyncWarning from "@/app/components/molecules/syncWarning";
+import { GroceryPageSkeleton } from "@/app/components/skeletons/groceryPageSkeleton";
 import GroceryPageShell from "@/app/components/templates/groceryPageShell";
 import DesktopQuickAddView from "../../components/views/desktopQuickAddView";
 import MobileQuickAddView from "../../components/views/mobileQuickAddView";
@@ -114,6 +114,7 @@ function QuickAddClientContent({
 				)}
 				<div className="w-full lg:hidden">
 					<MobileQuickAddView
+						toasts={toasts}
 						activeList={activeList}
 						activeListId={activeListId}
 						quickAdds={quickAdds}

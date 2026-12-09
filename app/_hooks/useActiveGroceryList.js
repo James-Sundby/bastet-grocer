@@ -15,7 +15,9 @@ import { useSyncedCollection } from "./useSyncedCollection";
 
 function replaceListUrl(listId) {
 	const url = new URL(window.location.href);
+
 	if (url.searchParams.get("list") === listId) return;
+
 	window.history.replaceState(null, "", buildListUrl(url.href, listId));
 }
 
@@ -33,12 +35,19 @@ export function useActiveGroceryList({
 	const loadRows = useCallback(
 		async (isCurrent) => {
 			let lists = await getLists(supabase, orgId);
+
 			if (!lists.length && isCurrent()) {
 				await ensureDefaultList(supabase);
-				if (isCurrent()) lists = await getLists(supabase, orgId);
+
+				if (isCurrent()) {
+					lists = await getLists(supabase, orgId);
+				}
 			}
-			if (!lists.length)
+
+			if (!lists.length) {
 				throw new Error("No household shopping lists are available.");
+			}
+
 			return lists;
 		},
 		[supabase, orgId],
@@ -56,55 +65,126 @@ export function useActiveGroceryList({
 		realtimeFilter: `org_id=eq.${orgId}`,
 	});
 
-	const { rows: lists, isReady, getSession } = collection;
-	const activeList = resolveActiveList(lists, requestedListId);
+	const {
+		rows: lists,
+		isReady: hasLoadedLists,
+		getSession,
+		syncError,
+	} = collection;
+
+	const isRequestedListMissing =
+		Boolean(requestedListId) &&
+		!lists.some((list) => list.id === requestedListId);
+
+	const activeList = isRequestedListMissing
+		? null
+		: resolveActiveList(lists, requestedListId);
+
 	const activeListId = activeList?.id ?? null;
 
+	const hasSelectionError =
+		hasLoadedLists && isRequestedListMissing && syncError;
+
+	const isReady = hasLoadedLists && !isRequestedListMissing;
+
+	const status =
+		isRequestedListMissing && hasLoadedLists
+			? hasSelectionError
+				? "error"
+				: "loading"
+			: collection.status;
+
 	useEffect(() => {
-		if (
-			!getSession() ||
-			!isReady ||
-			!activeListId ||
-			requestedListId === activeListId
-		)
+		const sync = getSession();
+
+		if (!sync || !hasLoadedLists) return;
+
+		const isCurrentUrl = () => {
+			const url = new URL(window.location.href);
+
+			return (
+				url.pathname === pathname &&
+				url.searchParams.get("list") === requestedListId
+			);
+		};
+
+		if (!isCurrentUrl()) return;
+
+		if (!requestedListId) {
+			if (activeListId) {
+				replaceListUrl(activeListId);
+			}
+
 			return;
-		const url = new URL(window.location.href);
-		if (
-			url.pathname !== pathname ||
-			url.searchParams.get("list") !== requestedListId
-		)
-			return;
-		replaceListUrl(activeListId);
-	}, [isReady, activeListId, requestedListId, pathname, getSession]);
+		}
+
+		if (!isRequestedListMissing || syncError) return;
+
+		let cancelled = false;
+
+		void sync.refresh().then((rows) => {
+			if (cancelled || !sync.isCurrent() || !rows?.length || !isCurrentUrl()) {
+				return;
+			}
+
+			if (!rows.some((list) => list.id === requestedListId)) {
+				replaceListUrl(rows[0].id);
+			}
+		});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [
+		hasLoadedLists,
+		isRequestedListMissing,
+		activeListId,
+		requestedListId,
+		pathname,
+		getSession,
+		syncError,
+	]);
 
 	const notify = (toast) => {
-		if (setToasts) addToast(setToasts, toast);
+		if (setToasts) {
+			addToast(setToasts, toast);
+		}
 	};
 
 	const handleSelectList = (listId) => {
-		if (!getSession() || !lists.some((list) => list.id === listId)) return;
+		if (!getSession() || !lists.some((list) => list.id === listId)) {
+			return;
+		}
+
 		replaceListUrl(listId);
 	};
 
 	const requireListManagement = () => {
 		if (canManageLists) return true;
+
 		notify({
 			title: "Administrator access required",
 			message: "Only household administrators can manage shopping lists.",
 			type: "warning",
 		});
+
 		return false;
 	};
 
 	const handleCreateList = async (title) => {
 		const sync = getSession();
-		if (!sync || !requireListManagement() || !orgId) return null;
+
+		if (!sync || !requireListManagement() || !orgId) {
+			return null;
+		}
+
 		const originalUrl = window.location.href;
 
 		try {
 			const { value: newList, rows } = await sync.mutate(() =>
 				createList(supabase, orgId, title),
 			);
+
 			if (!sync.isCurrent()) return null;
 
 			if (
@@ -119,57 +199,71 @@ export function useActiveGroceryList({
 				message: `${newList.title} is ready.`,
 				type: "success",
 			});
+
 			return newList;
 		} catch (error) {
 			if (!sync.isCurrent()) return null;
+
 			notify({
 				title: "Couldn't create list",
 				message:
 					error.message || "There was a problem creating your shopping list.",
 				type: "error",
 			});
+
 			return null;
 		}
 	};
 
 	const handleRenameList = async (listId, title) => {
 		const sync = getSession();
+
 		if (!sync || !requireListManagement()) return null;
 
 		try {
 			const { value: renamedList } = await sync.mutate(() =>
 				renameList(supabase, listId, title),
 			);
+
 			if (!sync.isCurrent()) return null;
+
 			notify({
 				title: "List renamed",
 				message: `This list is now called ${renamedList.title}.`,
 				type: "success",
 			});
+
 			return renamedList;
 		} catch (error) {
 			if (!sync.isCurrent()) return null;
+
 			notify({
 				title: "Couldn't rename list",
 				message:
 					error.message || "There was a problem renaming your shopping list.",
 				type: "error",
 			});
+
 			return null;
 		}
 	};
 
 	const handleDeleteList = async (listId) => {
 		const sync = getSession();
+
 		if (!sync || !requireListManagement()) return null;
+
 		const deletedList = lists.find((list) => list.id === listId);
+
 		if (!deletedList) return null;
+
 		if (lists.length <= 1) {
 			notify({
 				title: "Can't delete only list",
 				message: "Every household needs at least one shopping list.",
 				type: "warning",
 			});
+
 			return null;
 		}
 
@@ -177,31 +271,38 @@ export function useActiveGroceryList({
 			const { value: deletedId } = await sync.mutate(() =>
 				deleteList(supabase, listId),
 			);
+
 			if (!sync.isCurrent()) return null;
+
 			notify({
 				title: "List deleted",
 				message: `${deletedList.title} was deleted.`,
 				type: "success",
 			});
+
 			return deletedId;
 		} catch (error) {
 			if (!sync.isCurrent()) return null;
+
 			notify({
 				title: "Couldn't delete list",
 				message:
 					error.message || "There was a problem deleting your shopping list.",
 				type: "error",
 			});
+
 			return null;
 		}
 	};
 
 	return {
-		status: collection.status,
+		status,
 		isReady,
-		isLoading: collection.isLoading,
-		hasError: collection.hasError,
-		errorMessage: collection.errorMessage,
+		isLoading: status === "loading",
+		hasError: status === "error",
+		errorMessage: hasSelectionError
+			? "We couldn't verify the selected shopping list. Refresh the page and try again."
+			: collection.errorMessage,
 		syncError: collection.syncError,
 		refresh: collection.refresh,
 		lists,

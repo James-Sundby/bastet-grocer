@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { PlayIcon, StopIcon } from "../atoms/icons";
 
 export default function ShoppingListHeader({
 	activeList,
@@ -11,50 +10,38 @@ export default function ShoppingListHeader({
 	listManager,
 }) {
 	return (
-		<section className="w-full rounded-box border border-base-300 bg-base-100 p-4 text-center">
-			<h1 className="text-3xl font-bold">
-				{isShoppingMode ? "Shopping Mode" : "Shopping List"}
-			</h1>
-
-			{activeList && (
-				<p className="mt-2 text-base-content/75">
-					<span className="font-bold text-primary">Active List:</span>{" "}
-					<span className="font-bold">{activeList.title}</span>
+		<section className="flex w-full flex-col gap-4 rounded-box border border-base-300 bg-base-100 p-4 text-center">
+			<div className="flex min-w-0 flex-col gap-1">
+				<p className="text-sm font-semibold text-base-content/70">
+					{isShoppingMode ? "Shopping Mode" : "Shopping List"}
 				</p>
-			)}
+				<h1 className="wrap-break-word text-3xl font-bold leading-tight">
+					{activeList?.title ?? "Shopping List"}
+				</h1>
 
-			{!isShoppingMode && (
-				<p className="mt-2 text-sm text-base-content/75">
-					Add groceries, check them off as you shop, and keep your list synced
-					across devices.
-				</p>
-			)}
+				{!isShoppingMode && (
+					<p className="text-sm text-base-content/75">
+						Add groceries, check them off as you shop, and keep your list synced
+						across devices.
+					</p>
+				)}
 
-			{isShoppingMode && (
-				<p className="mt-2 text-sm text-base-content/75">
-					{remainingCount} left · {completedCount} checked
-				</p>
-			)}
+				{isShoppingMode && (
+					<p className="text-sm text-base-content/75">
+						{remainingCount} left · {completedCount} checked
+					</p>
+				)}
+			</div>
 
-			<div className="mt-4 flex flex-col gap-2">
+			<div className="flex flex-col gap-2">
 				<button
 					type="button"
-					className={`btn btn-xl lg:btn-md h-auto px-8 py-4 lg:px-4 lg:py-2 ${
-						isShoppingMode ? "btn-accent" : "btn-primary"
+					className={`btn btn-lg h-auto min-h-12 px-4 py-3 whitespace-normal ${
+						isShoppingMode ? "btn-neutral" : "btn-primary"
 					}`}
 					onClick={onToggleShoppingMode}
 				>
-					{isShoppingMode ? (
-						<>
-							Exit Shopping Mode
-							<StopIcon size="size-7" className="ml-2" />
-						</>
-					) : (
-						<>
-							Start Shopping
-							<PlayIcon size="size-7" className="ml-2" />
-						</>
-					)}
+					{isShoppingMode ? "Exit Shopping Mode" : "Start Shopping"}
 				</button>
 
 				{!isShoppingMode && (
@@ -65,9 +52,9 @@ export default function ShoppingListHeader({
 							href={
 								activeListId ? `/quick-add?list=${activeListId}` : "/quick-add"
 							}
-							className="btn btn-soft btn-lg lg:btn-md h-auto px-4 py-2"
+							className="btn btn-soft btn-neutral h-auto min-h-12 min-w-0 px-3 py-2 whitespace-normal"
 						>
-							See my Quick Adds
+							Go to Quick Adds
 						</Link>
 
 						{listManager}

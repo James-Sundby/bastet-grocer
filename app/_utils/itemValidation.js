@@ -1,3 +1,4 @@
+import { ITEM_LIMITS } from "@/app/constants/limits";
 import { isValidItemCategory, normalizeItemNameKey } from "./itemCategory";
 
 export function normalizeItemFields(item) {
@@ -7,19 +8,23 @@ export function normalizeItemFields(item) {
 		throw new Error("Item name is required.");
 	}
 
-	if (name.length > 50) {
+	if (name.length > ITEM_LIMITS.nameMaxLength) {
 		throw new Error("Item name must be 50 characters or less.");
 	}
 
 	const note = item.note?.trim() ?? "";
 
-	if (note.length > 120) {
+	if (note.length > ITEM_LIMITS.noteMaxLength) {
 		throw new Error("Note must be 120 characters or less.");
 	}
 
 	const quantity = Number(item.quantity);
 
-	if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+	if (
+		!Number.isInteger(quantity) ||
+		quantity < ITEM_LIMITS.minQuantity ||
+		quantity > ITEM_LIMITS.maxQuantity
+	) {
 		throw new Error("Quantity must be a whole number between 1 and 99.");
 	}
 

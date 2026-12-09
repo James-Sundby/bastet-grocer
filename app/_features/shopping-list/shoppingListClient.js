@@ -7,12 +7,11 @@ import { useItemCategoryPreferences } from "@/app/_hooks/useItemCategoryPreferen
 import { useShoppingListPage } from "@/app/_hooks/useShoppingListPage";
 import { useSupabaseClient } from "@/app/_hooks/useSupabaseClient";
 import { getHouseholdPermissions } from "@/app/_utils/householdPermissions";
-import { GroceryPageSkeleton } from "@/app/components/atoms/skeletons";
-
 import Toast from "@/app/components/atoms/toast";
-import ConfirmModal from "@/app/components/molecules/confirmModal";
+import ConfirmationModal from "@/app/components/molecules/confirmationModal";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
 import SyncWarning from "@/app/components/molecules/syncWarning";
+import { GroceryPageSkeleton } from "@/app/components/skeletons/groceryPageSkeleton";
 import GroceryPageShell from "@/app/components/templates/groceryPageShell";
 import DesktopShoppingListView from "../../components/views/desktopShoppingListView";
 import MobileShoppingListView from "../../components/views/mobileShoppingListView";
@@ -227,7 +226,7 @@ function ShoppingListClientContent({
 				</div>
 			</GroceryPageShell>
 
-			<ConfirmModal
+			<ConfirmationModal
 				isOpen={
 					Boolean(confirmModal) &&
 					confirmModal.listId === activeListId &&

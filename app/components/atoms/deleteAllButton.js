@@ -1,13 +1,12 @@
-import { TrashIcon } from "./icons";
-
-export default function DeleteAllButton({ onDeleteAll }) {
+export default function DeleteAllButton({ onDeleteAll, compact = false }) {
 	return (
 		<button
 			type="button"
-			className="btn btn-outline btn-error btn-lg lg:btn-md h-auto w-full px-4 py-2"
+			className={`btn btn-outline btn-error h-auto min-w-0 px-3 py-2 whitespace-normal ${
+				compact ? "btn-sm min-h-8" : "min-h-12 w-full"
+			}`}
 			onClick={onDeleteAll}
 		>
-			<TrashIcon size="size-5" />
 			Delete All
 		</button>
 	);

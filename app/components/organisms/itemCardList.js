@@ -1,14 +1,18 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-
+import {
+	compareItemCategories,
+	compareItemNames,
+} from "@/app/_utils/itemSorting.js";
 import ItemCard from "../molecules/itemCard.js";
 
-export default function ItemList({
+export default function ItemCardList({
 	items,
 	onDelete,
 	onStatusChange,
 	onAdd,
+	targetListTitle,
 	onIncrement,
 	onDecrement,
 	onUpdate,
@@ -22,30 +26,12 @@ export default function ItemList({
 	const itemsData = useMemo(() => {
 		return [...items].sort((a, b) => {
 			if (!isQuickAdd && Boolean(a.completed) !== Boolean(b.completed)) {
-				return Number(a.completed) - Number(b.completed);
+				return Number(Boolean(a.completed)) - Number(Boolean(b.completed));
 			}
 
-			if (sortBy === "name") {
-				return a.name.localeCompare(b.name, undefined, {
-					sensitivity: "base",
-				});
-			}
-
-			if (sortBy === "category") {
-				const categoryComparison = a.category.localeCompare(
-					b.category,
-					undefined,
-					{ sensitivity: "base" },
-				);
-
-				if (categoryComparison !== 0) return categoryComparison;
-
-				return a.name.localeCompare(b.name, undefined, {
-					sensitivity: "base",
-				});
-			}
-
-			return 0;
+			return sortBy === "name"
+				? compareItemNames(a, b)
+				: compareItemCategories(a, b);
 		});
 	}, [items, sortBy, isQuickAdd]);
 
@@ -55,36 +41,34 @@ export default function ItemList({
 		: "Add your first grocery item above.";
 
 	return (
-		<section className="w-full space-y-4">
-			<div
-				role="tablist"
-				className="tabs tabs-box flex w-full flex-nowrap gap-2 rounded-box bg-base-300 p-2"
-			>
-				<input
-					type="radio"
-					name={`${sortGroupId}-sort-options`}
-					role="tab"
-					className="tab h-auto w-1/2 px-4 py-2 font-bold "
-					aria-label="Sort by Department"
-					checked={sortBy === "category"}
-					onChange={() => setSortBy("category")}
-				/>
-
-				<input
-					type="radio"
-					name={`${sortGroupId}-sort-options`}
-					role="tab"
-					className="tab h-auto w-1/2 px-4 py-2 font-bold "
-					aria-label="Sort by Name"
-					checked={sortBy === "name"}
-					onChange={() => setSortBy("name")}
-				/>
-			</div>
+		<section className="flex w-full flex-col gap-3">
+			<fieldset className="flex w-full gap-1 rounded-box border border-base-300 bg-base-200 p-1">
+				<legend className="sr-only">Sort items by</legend>
+				{[
+					{ value: "category", label: "Department" },
+					{ value: "name", label: "Name" },
+				].map(({ value, label }) => (
+					<label
+						key={value}
+						className="flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-field px-3 py-2 font-bold text-base-content/75 has-checked:bg-neutral has-checked:text-neutral-content has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary-content"
+					>
+						<input
+							type="radio"
+							name={`${sortGroupId}-sort-options`}
+							className="sr-only"
+							value={value}
+							checked={sortBy === value}
+							onChange={() => setSortBy(value)}
+						/>
+						{label}
+					</label>
+				))}
+			</fieldset>
 
 			{itemsData.length === 0 ? (
 				<div className="rounded-box border border-dashed border-base-300 bg-base-100 p-6 text-center text-base-content/70">
 					<p className="font-semibold">{emptyTitle}</p>
-					<p className="text-sm">{emptyMessage}</p>
+					<p className="mt-1 text-sm">{emptyMessage}</p>
 				</div>
 			) : (
 				<ul className="flex flex-col gap-3">
@@ -97,6 +81,7 @@ export default function ItemList({
 							onDelete={onDelete}
 							onStatusChange={onStatusChange}
 							onAdd={onAdd}
+							targetListTitle={targetListTitle}
 							onIncrement={onIncrement}
 							onDecrement={onDecrement}
 							onUpdate={onUpdate}

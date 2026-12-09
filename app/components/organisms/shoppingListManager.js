@@ -1,8 +1,10 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { LIST_LIMITS } from "@/app/constants/limits";
 import { EditIcon, TrashIcon } from "../atoms/icons";
 import Toast from "../atoms/toast";
+import ModalHeader from "../molecules/modalHeader";
 
 function ListNameForm({
 	label,
@@ -27,7 +29,7 @@ function ListNameForm({
 	const isEditing = Boolean(onCancel);
 
 	return (
-		<form onSubmit={onSubmit} className="flex w-full min-w-0 flex-col gap-1">
+		<form onSubmit={onSubmit} className="flex w-full min-w-0 flex-col gap-2">
 			<label htmlFor={inputId} className="text-sm font-semibold">
 				{label}
 			</label>
@@ -42,9 +44,9 @@ function ListNameForm({
 					type="text"
 					value={value}
 					onChange={(event) => onChange(event.target.value)}
-					className="input w-full min-w-0  text-base"
+					className="input w-full min-w-0 flex-1 text-base"
 					placeholder={placeholder}
-					maxLength={50}
+					maxLength={LIST_LIMITS.titleMaxLength}
 					required
 					disabled={isBusy}
 				/>
@@ -53,7 +55,7 @@ function ListNameForm({
 					{isEditing && (
 						<button
 							type="button"
-							className="btn btn-outline"
+							className="btn btn-outline btn-neutral"
 							onClick={onCancel}
 							disabled={isBusy}
 						>
@@ -103,14 +105,14 @@ function GroceryListRow({
 				}
 				onClick={onSelect}
 				disabled={isBusy || isActive}
-				className="flex min-w-0 flex-1 flex-col items-start gap-1 rounded-field px-2 py-2 text-left text-base-content enabled:hover:bg-base-200"
+				className="flex min-h-10 min-w-0 flex-1 flex-col items-start justify-center gap-1 rounded-field px-2 py-1 text-left text-base-content enabled:hover:bg-base-200"
 			>
 				<span className="w-full wrap-break-word font-semibold">
 					{list.title}
 				</span>
 
 				{isActive && (
-					<span className="badge badge-soft badge-primary badge-sm">
+					<span className="badge badge-soft badge-primary badge-sm text-primary-content">
 						Active list
 					</span>
 				)}
@@ -123,7 +125,7 @@ function GroceryListRow({
 					title={`Rename ${list.title}`}
 					onClick={onRename}
 					disabled={isBusy}
-					className="btn btn-square btn-outline shrink-0"
+					className="btn btn-square btn-soft btn-neutral shrink-0"
 				>
 					<EditIcon size="size-4" />
 				</button>
@@ -166,7 +168,7 @@ function DeleteListConfirmation({
 			<div className="grid grid-cols-2 gap-2">
 				<button
 					type="button"
-					className="btn btn-outline"
+					className="btn btn-outline btn-neutral"
 					onClick={onCancel}
 					disabled={isBusy}
 				>
@@ -186,7 +188,7 @@ function DeleteListConfirmation({
 	);
 }
 
-export default function ListManager({
+export default function ShoppingListManager({
 	lists,
 	activeListId,
 	onSelectList,
@@ -344,10 +346,10 @@ export default function ListManager({
 		<>
 			<button
 				type="button"
-				className="btn btn-lg lg:btn-md btn-soft h-auto px-4 py-2"
+				className="btn btn-soft btn-neutral h-auto min-h-12 min-w-0 px-3 py-2 whitespace-normal lg:min-h-10"
 				onClick={openModal}
 			>
-				{canManageLists ? "Manage my Lists" : "Switch List"}
+				{canManageLists ? "Manage Lists" : "Switch List"}
 			</button>
 
 			<dialog
@@ -363,26 +365,25 @@ export default function ListManager({
 				}}
 			>
 				<div className="modal-box flex w-full max-w-none flex-col p-0 text-left sm:max-w-md">
-					<header className="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 bg-base-200 px-4 py-3">
-						<h2 id={titleId} className="text-lg font-bold">
-							{canManageLists
-								? "Manage Shopping Lists"
-								: "Select Shopping List"}
-						</h2>
-
-						<form method="dialog">
+					<ModalHeader
+						titleId={titleId}
+						title={
+							canManageLists ? "Manage Shopping Lists" : "Select Shopping List"
+						}
+					>
+						<form method="dialog" className="shrink-0">
 							<button
 								type="submit"
-								className="btn btn-neutral h-auto px-4 py-2"
+								className="btn btn-neutral shrink-0 px-4"
 								disabled={isBusy}
 							>
 								Done
 							</button>
 						</form>
-					</header>
+					</ModalHeader>
 
 					<div className="flex flex-col gap-4 p-4">
-						<section className="flex flex-col gap-2">
+						<section className="flex flex-col gap-3">
 							<h3 className="text-sm font-semibold">Your Shopping Lists</h3>
 
 							<ul className="flex flex-col gap-2">
@@ -402,7 +403,7 @@ export default function ListManager({
 									return (
 										<li
 											key={list.id}
-											className={`min-w-0 rounded-box border p-3 ${
+											className={`min-w-0 rounded-box border p-2 ${
 												isActive
 													? "border-primary/40 bg-primary/5"
 													: "border-base-300 bg-base-100"

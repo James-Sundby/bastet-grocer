@@ -3,7 +3,7 @@ import { Archivo } from "next/font/google";
 import { clerkAppearance } from "@/app/_styles/clerkAppearance";
 
 import "./globals.css";
-import Header from "./components/organisms/header";
+import AppHeader from "./components/organisms/appHeader";
 
 // TODO: Cache Components adoption. Refactor this route so this opt-out can be removed.
 // See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
@@ -71,7 +71,7 @@ export default function RootLayout({ children }) {
 				className={`${archivo.className} flex min-h-dvh flex-col bg-base-200 lg:h-dvh`}
 			>
 				<ClerkProvider appearance={clerkAppearance}>
-					<Header />
+					<AppHeader />
 					{children}
 				</ClerkProvider>
 			</body>

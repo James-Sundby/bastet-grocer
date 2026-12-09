@@ -3,6 +3,8 @@ import {
 	normalizeItemNameKey,
 } from "@/app/_utils/itemCategory";
 
+import { ITEM_LIMITS } from "@/app/constants/limits";
+
 function mapPreferenceRow(row) {
 	return {
 		nameKey: row.name_key,
@@ -41,7 +43,7 @@ export async function upsertItemCategoryPreference(
 
 	const nameKey = normalizeItemNameKey(name);
 
-	if (!nameKey || nameKey.length > 50) {
+	if (!nameKey || nameKey.length > ITEM_LIMITS.nameMaxLength) {
 		throw new Error("Item name must be between 1 and 50 characters.");
 	}
 

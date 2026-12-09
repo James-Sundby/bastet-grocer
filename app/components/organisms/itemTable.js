@@ -1,27 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {
+	compareItemCategories,
+	compareItemNames,
+} from "@/app/_utils/itemSorting.js";
 import CategoryBadge from "@/app/components/atoms/categoryBadge";
 import {
-	CloseIcon,
-	EditIcon,
-	MinusIcon,
-	PlusIcon,
 	SortAscIcon,
 	SortDescIcon,
 	SortIcon,
 } from "@/app/components/atoms/icons";
-import { CATEGORIES } from "@/app/constants/categories";
-
-const categoryOrder = new Map(
-	CATEGORIES.map((category, index) => [category.value, index]),
-);
-
-function compareText(a = "", b = "") {
-	return a.localeCompare(b, undefined, {
-		sensitivity: "base",
-	});
-}
+import QuantityStepper from "@/app/components/molecules/quantityStepper";
 
 function SortButton({ children, sortKey, currentSort, onSort }) {
 	const isActive = currentSort.key === sortKey;
@@ -38,8 +28,8 @@ function SortButton({ children, sortKey, currentSort, onSort }) {
 	return (
 		<button
 			type="button"
-			className={`inline-flex items-center gap-1 font-bold transition-colors hover:text-primary ${
-				isActive ? "text-primary" : ""
+			className={`inline-flex items-center gap-1 font-bold transition-colors hover:text-base-content ${
+				isActive ? "text-primary-content" : "text-base-content/75"
 			}`}
 			onClick={() => onSort(sortKey)}
 		>
@@ -47,57 +37,13 @@ function SortButton({ children, sortKey, currentSort, onSort }) {
 
 			<span
 				className={`inline-block w-4 text-center ${
-					isActive ? "text-primary" : "text-base-content/40"
+					isActive ? "text-primary-content" : "text-base-content/50"
 				}`}
 				aria-hidden="true"
 			>
 				{indicator}
 			</span>
 		</button>
-	);
-}
-
-function QuantityControl({ item, onChange }) {
-	return (
-		<div className="flex items-center justify-center gap-1">
-			<button
-				type="button"
-				className="btn btn-ghost btn-sm btn-square"
-				onClick={() =>
-					onChange(
-						{
-							id: item.id,
-							name: item.name,
-						},
-						-1,
-					)
-				}
-				disabled={item.quantity <= 1}
-				aria-label={`Decrease ${item.name} quantity`}
-			>
-				<MinusIcon size="size-3" />
-			</button>
-
-			<span className="min-w-8 text-center font-semibold">{item.quantity}</span>
-
-			<button
-				type="button"
-				className="btn btn-ghost btn-sm btn-square"
-				onClick={() =>
-					onChange(
-						{
-							id: item.id,
-							name: item.name,
-						},
-						1,
-					)
-				}
-				disabled={item.quantity >= 99}
-				aria-label={`Increase ${item.name} quantity`}
-			>
-				<PlusIcon size="size-3" />
-			</button>
-		</div>
 	);
 }
 
@@ -138,13 +84,11 @@ export default function ItemTable({
 					break;
 
 				case "name":
-					comparison = compareText(a.name, b.name);
+					comparison = compareItemNames(a, b);
 					break;
 
 				case "category":
-					comparison =
-						(categoryOrder.get(a.category) ?? 999) -
-						(categoryOrder.get(b.category) ?? 999);
+					comparison = compareItemCategories(a, b);
 					break;
 
 				case "quantity":
@@ -156,7 +100,7 @@ export default function ItemTable({
 			}
 
 			if (comparison === 0 && sort.key !== "name") {
-				comparison = compareText(a.name, b.name);
+				comparison = compareItemNames(a, b);
 			}
 
 			return sort.direction === "asc" ? comparison : -comparison;
@@ -191,9 +135,11 @@ export default function ItemTable({
 
 	return (
 		<section className="flex min-h-0 min-w-0 flex-col bg-base-100">
-			<header className="flex shrink-0 items-center justify-between gap-6 border-b border-base-300 px-6 py-5">
-				<div className="min-w-0">
-					<h1 className="truncate text-2xl font-bold">{title}</h1>
+			<header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-base-300 p-4 xl:p-6">
+				<div className="min-w-0 flex-1 basis-48">
+					<h1 className="wrap-break-word text-3xl font-bold leading-tight">
+						{title}
+					</h1>
 
 					{description && (
 						<div className="mt-1 text-sm text-base-content/60">
@@ -202,11 +148,11 @@ export default function ItemTable({
 					)}
 				</div>
 
-				{headerActions && <div className="shrink-0">{headerActions}</div>}
+				{headerActions && <div className="min-w-0">{headerActions}</div>}
 			</header>
 
 			{sortedItems.length === 0 ? (
-				<div className="flex flex-1 items-center justify-center p-12 text-center text-base-content/60">
+				<div className="flex flex-1 items-center justify-center p-6 text-center text-base-content/60">
 					<div>
 						<p className="font-semibold">{emptyTitle}</p>
 
@@ -215,12 +161,14 @@ export default function ItemTable({
 				</div>
 			) : (
 				<div className="min-h-0 flex-1 overflow-auto bg-base-100">
-					<table className="table table-zebra w-full">
+					<table
+						className={`table table-zebra w-full table-fixed [&_th]:px-3 [&_th]:py-3 [&_td]:px-3 [&_td]:py-3 [&_td]:align-middle [&_th:first-child]:pl-4 [&_td:first-child]:pl-4 [&_th:last-child]:pr-4 [&_td:last-child]:pr-4 xl:[&_th:first-child]:pl-6 xl:[&_td:first-child]:pl-6 xl:[&_th:last-child]:pr-6 xl:[&_td:last-child]:pr-6 ${actionColumn ? "min-w-[42rem]" : "min-w-[40rem]"}`}
+					>
 						<thead>
 							<tr className="border-b border-base-300">
 								{statusColumn && (
 									<th
-										className="sticky top-0 z-10 w-24 bg-base-100"
+										className="sticky top-0 z-10 w-28 bg-base-100 text-center"
 										aria-sort={ariaSortFor("status")}
 									>
 										<SortButton
@@ -247,7 +195,7 @@ export default function ItemTable({
 								</th>
 
 								<th
-									className="sticky top-0 z-10 w-40 bg-base-100 xl:w-44"
+									className="sticky top-0 z-10 w-36 bg-base-100"
 									aria-sort={ariaSortFor("category")}
 								>
 									<SortButton
@@ -260,7 +208,7 @@ export default function ItemTable({
 								</th>
 
 								<th
-									className="sticky top-0 z-10 w-32 bg-base-100 text-center xl:w-40"
+									className="sticky top-0 z-10 w-36 bg-base-100 text-center"
 									aria-sort={ariaSortFor("quantity")}
 								>
 									<SortButton
@@ -280,7 +228,7 @@ export default function ItemTable({
 									</th>
 								)}
 
-								<th className="sticky top-0 z-10 w-24 min-w-24 bg-base-100">
+								<th className="sticky top-0 z-10 w-28 bg-base-100">
 									<span className="sr-only">Edit</span>
 								</th>
 							</tr>
@@ -300,7 +248,7 @@ export default function ItemTable({
 										className={isChecked ? "text-base-content/50" : ""}
 									>
 										{statusColumn && (
-											<td>
+											<td className="text-center">
 												<input
 													type="checkbox"
 													className="checkbox checkbox-primary checkbox-sm"
@@ -319,19 +267,19 @@ export default function ItemTable({
 										<td>
 											<button
 												type="button"
-												className="block w-full text-left"
+												className="block w-full min-w-0 wrap-break-word text-left"
 												onClick={() => onSelectItem(item.id)}
 											>
 												<span
-													className={`block font-semibold ${
+													className={`block wrap-break-word font-semibold ${
 														isChecked ? "line-through" : ""
-													} ${isSelected ? "text-primary" : ""}`}
+													} ${isSelected ? "text-primary-content" : ""}`}
 												>
 													{item.name}
 												</span>
 
 												{item.note && (
-													<span className="mt-1 block max-w-xl text-sm text-base-content/60">
+													<span className="mt-1 block wrap-break-word text-sm text-base-content/60">
 														{item.note}
 													</span>
 												)}
@@ -343,23 +291,28 @@ export default function ItemTable({
 										</td>
 
 										<td>
-											<QuantityControl
-												item={item}
-												onChange={onChangeQuantity}
-											/>
+											<div className="flex justify-center">
+												<QuantityStepper
+													quantity={item.quantity}
+													size="sm"
+													label={`${item.name} quantity`}
+													onDecrease={() => onChangeQuantity(item, -1)}
+													onIncrease={() => onChangeQuantity(item, 1)}
+												/>
+											</div>
 										</td>
 
 										{actionColumn && (
-											<td className={actionColumn.widthClass ?? ""}>
+											<td className="text-center">
 												{actionColumn.render(item)}
 											</td>
 										)}
 
-										<td className="w-28 min-w-28">
+										<td className="text-center">
 											<button
 												type="button"
-												className={`btn btn-ghost btn-sm w-full ${
-													isSelected ? "text-primary" : ""
+												className={`btn btn-sm w-full ${
+													isSelected ? "btn-neutral" : "btn-soft btn-neutral"
 												}`}
 												onClick={() => onSelectItem(item.id)}
 												aria-label={
@@ -368,17 +321,7 @@ export default function ItemTable({
 														: `Edit ${item.name}`
 												}
 											>
-												{isSelected ? (
-													<>
-														<CloseIcon size="size-3" />
-														Close
-													</>
-												) : (
-													<>
-														<EditIcon size="size-3" />
-														Edit
-													</>
-												)}
+												{isSelected ? "Close" : "Edit"}
 											</button>
 										</td>
 									</tr>

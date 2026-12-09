@@ -16,13 +16,16 @@ export default function SyncWarning({ onRetry }) {
 	};
 
 	return (
-		<div role="status" className="alert alert-warning alert-soft shrink-0">
-			<span className="text-sm">
+		<div
+			role="status"
+			className="alert alert-warning alert-soft flex shrink-0 flex-wrap items-center justify-between gap-2 p-3"
+		>
+			<span className="min-w-0 flex-1 basis-48 text-sm">
 				Showing the last loaded data. Changes may not be up to date.
 			</span>
 			<button
 				type="button"
-				className="btn btn-sm btn-outline"
+				className="btn btn-sm btn-soft btn-neutral shrink-0"
 				disabled={isRetrying}
 				onClick={handleRetry}
 			>

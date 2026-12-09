@@ -7,19 +7,20 @@ import {
 	UserButton,
 } from "@clerk/nextjs";
 
-import { SignInIcon } from "@/app/components/atoms/icons";
-
-export default function Header() {
+export default function AppHeader() {
 	return (
-		<header className="sticky top-0 z-50 border-b border-base-300 bg-base-100 shadow backdrop-blur flex flex-col items-center">
-			<nav className="navbar px-4 md:px-8" aria-label="Main navigation">
-				<div className="navbar-start">
+		<header className="sticky top-0 z-50 border-b border-base-300 bg-base-100 shadow-sm flex flex-col items-center">
+			<nav
+				className="navbar min-h-16 gap-3 px-4 py-2 md:px-8"
+				aria-label="Main navigation"
+			>
+				<div className="flex min-w-0 flex-1 items-center">
 					<p className="h-auto text-lg font-black text-primary sm:text-xl md:text-2xl lg:text-4xl">
 						Bastet Grocer
 					</p>
 				</div>
 
-				<div className="navbar-end gap-2">
+				<div className="flex min-w-0 shrink-0 items-center gap-2">
 					<Show when="signed-in">
 						<div className="hidden items-center gap-2 md:flex">
 							<OrganizationSwitcher
@@ -41,10 +42,9 @@ export default function Header() {
 							<SignInButton mode="modal" forceRedirectUrl="/shopping-list">
 								<button
 									type="button"
-									className="btn btn-outline btn-sm sm:btn-md"
+									className="btn btn-soft btn-neutral btn-sm sm:btn-md"
 								>
 									Sign In
-									<SignInIcon size="size-4" />
 								</button>
 							</SignInButton>
 						</div>
@@ -53,7 +53,7 @@ export default function Header() {
 			</nav>
 
 			<Show when="signed-in">
-				<div className="navbar border-t border-base-300 md:hidden">
+				<div className="flex w-full justify-center border-t border-base-300 px-4 py-2 md:hidden">
 					<div className="mx-auto flex w-full max-w-6xl justify-center overflow-visible">
 						<OrganizationSwitcher
 							hidePersonal

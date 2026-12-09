@@ -1,4 +1,5 @@
 import Image from "next/image";
+import CategoryBadge from "@/app/components/atoms/categoryBadge";
 import LandingAuthActions from "@/app/components/molecules/landingAuthActions";
 
 const mockItems = [
@@ -36,7 +37,7 @@ function MockItemCard({ item }) {
 					item.completed ? "opacity-60" : ""
 				}`}
 			>
-				<div className="card-body gap-3">
+				<div className="card-body gap-3 p-4">
 					<div className="flex items-start justify-between gap-3">
 						<div className="min-w-0 flex-1">
 							<div className="flex items-start gap-3">
@@ -59,13 +60,11 @@ function MockItemCard({ item }) {
 									</p>
 
 									<div className="mt-2 flex flex-wrap gap-2">
-										<span className="badge badge-neutral badge-outline">
+										<span className="badge badge-soft badge-neutral">
 											Qty: <span className="font-bold">{item.quantity}</span>
 										</span>
 
-										<span className="badge badge-neutral badge-outline h-auto wrap-break-word capitalize">
-											{item.category}
-										</span>
+										<CategoryBadge category={item.category} />
 									</div>
 
 									{item.note && (
@@ -83,7 +82,7 @@ function MockItemCard({ item }) {
 	);
 }
 
-export default function Landing() {
+export default function LandingPage() {
 	return (
 		<main className="relative flex flex-1 flex-col bg-base-200">
 			<section className="relative isolate flex min-h-[calc(100dvh-4rem)] items-center justify-center overflow-hidden px-4 py-12 md:px-8">
@@ -91,7 +90,6 @@ export default function Landing() {
 					src="/grocery.webp"
 					alt=""
 					fill
-					priority
 					sizes="100vw"
 					className="-z-10 object-cover brightness-[0.35]"
 				/>
@@ -106,7 +104,7 @@ export default function Landing() {
 						<h2 className="mt-4 text-3xl font-semibold text-neutral-content sm:text-4xl lg:text-5xl">
 							Stop forgetting the milk.
 						</h2>
-						<p className="mx-auto mt-5 max-w-xl text-base text-neutral-content lg:mx-0">
+						<p className="mx-auto mt-4 max-w-xl text-base text-neutral-content lg:mx-0">
 							Build a grocery list, save your commonly purchased items, and keep
 							everyone on the same page during quick trips to the store.
 						</p>
@@ -114,14 +112,14 @@ export default function Landing() {
 					</div>
 
 					<section
-						className="w-full rounded-box border border-base-300 bg-base-100 p-4 shadow-lg md:p-5"
+						className="w-full rounded-box border border-base-300 bg-base-100 flex flex-col gap-4 p-4 shadow-lg md:p-6"
 						aria-label="Sample grocery list preview"
 					>
 						<div className="flex items-start">
 							<h2 className="text-2xl font-bold">Grocery List</h2>
 						</div>
 
-						<ul className="mt-5 grid gap-3">
+						<ul className="grid gap-3">
 							{mockItems.map((item) => (
 								<MockItemCard key={item.id} item={item} />
 							))}
@@ -129,7 +127,7 @@ export default function Landing() {
 					</section>
 				</div>
 
-				<aside className="text-center text-neutral-content absolute bottom-2 w-full">
+				<aside className="absolute bottom-2 w-full px-4 text-center text-sm text-neutral-content">
 					Photo by{" "}
 					<a
 						href="https://unsplash.com/@scottiewarman?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash"

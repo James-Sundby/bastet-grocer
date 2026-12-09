@@ -1,6 +1,6 @@
 "use client";
 
-import ItemEditor from "./itemEditor";
+import ItemEditorForm from "../molecules/itemEditorForm";
 
 export default function ItemSidebar({
 	selectedItem,
@@ -14,9 +14,9 @@ export default function ItemSidebar({
 	footer,
 }) {
 	return (
-		<aside className="min-h-0 overflow-y-auto border-r border-base-300 bg-base-100">
-			<div className="flex min-h-full flex-col gap-6 p-5">
-				<ItemEditor
+		<aside className="min-h-0 min-w-0 overflow-y-auto border-r border-base-300 bg-base-100">
+			<div className="flex min-h-full flex-col gap-6 p-4 xl:p-6">
+				<ItemEditorForm
 					key={selectedItem?.id ?? "new"}
 					item={selectedItem}
 					copy={copy}
@@ -29,7 +29,7 @@ export default function ItemSidebar({
 				/>
 
 				{footer && (
-					<div className="mt-auto border-t border-base-300 pt-5">{footer} </div>
+					<div className="mt-auto border-t border-base-300 pt-4">{footer}</div>
 				)}
 			</div>
 		</aside>
