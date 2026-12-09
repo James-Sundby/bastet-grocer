@@ -75,6 +75,13 @@ export default function ShoppingListClient({
 		canDeleteItems: permissions.canDeleteItems,
 	});
 
+	if (
+		confirmModal &&
+		(confirmModal.listId !== activeListId || !permissions.canDeleteItems)
+	) {
+		setConfirmModal(null);
+	}
+
 	const listManagerProps = {
 		lists,
 		activeListId,
@@ -87,31 +94,38 @@ export default function ShoppingListClient({
 	};
 
 	const requestDeleteAll = () => {
-		if (!permissions.canDeleteItems) return;
+		if (!permissions.canDeleteItems || !activeList || isConfirming) return;
 
 		setConfirmModal({
 			type: "delete-all",
+			listId: activeListId,
 			title: "Delete all items?",
-			message: "This will remove every item from your shopping list.",
+			message: `This will remove every item from ${activeList.title}.`,
 			confirmLabel: "Delete All",
 		});
 	};
 
 	const requestClearCompleted = () => {
-		if (!permissions.canDeleteItems) return;
+		if (!permissions.canDeleteItems || !activeList || isConfirming) return;
 
 		setConfirmModal({
 			type: "clear-completed",
+			listId: activeListId,
 			title: "Clear checked items?",
 			message: `This will remove the ${shoppingList.completedCount} checked item${
 				shoppingList.completedCount === 1 ? "" : "s"
-			} from your shopping list.`,
+			} from ${activeList.title}.`,
 			confirmLabel: `Clear Item${shoppingList.completedCount === 1 ? "" : "s"}`,
 		});
 	};
 
 	const handleConfirmAction = async () => {
-		if (!confirmModal || !permissions.canDeleteItems) {
+		if (
+			!confirmModal ||
+			!permissions.canDeleteItems ||
+			isConfirming ||
+			confirmModal.listId !== activeListId
+		) {
 			return;
 		}
 
@@ -193,7 +207,11 @@ export default function ShoppingListClient({
 			</GroceryPageShell>
 
 			<ConfirmModal
-				isOpen={Boolean(confirmModal) && permissions.canDeleteItems}
+				isOpen={
+					Boolean(confirmModal) &&
+					confirmModal.listId === activeListId &&
+					permissions.canDeleteItems
+				}
 				title={confirmModal?.title}
 				message={confirmModal?.message}
 				confirmLabel={confirmModal?.confirmLabel}

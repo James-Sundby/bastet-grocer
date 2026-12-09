@@ -105,7 +105,11 @@ export function useShoppingListPage({
 
 		const loadItems = async () => {
 			try {
-				const loadedItems = await getShoppingList(supabase, activeListId);
+				const loadedItems = await getShoppingList(
+					supabase,
+					activeListId,
+					orgId,
+				);
 
 				if (!isCurrent) return;
 
@@ -144,7 +148,7 @@ export function useShoppingListPage({
 		return () => {
 			isCurrent = false;
 		};
-	}, [supabase, itemQueryKey, activeListId]);
+	}, [supabase, itemQueryKey, activeListId, orgId]);
 
 	// Realtime keeps an already-loaded list synchronized while this
 	// route is active.
@@ -361,7 +365,7 @@ export function useShoppingListPage({
 		}
 	};
 
-	const handleUpdateItem = async (itemId, updatedItem) => {
+	const handleUpdateItem = async (itemId, updatedItem, expectedUpdatedAt) => {
 		try {
 			const currentItem = items.find((item) => item.id === itemId);
 
@@ -369,7 +373,7 @@ export function useShoppingListPage({
 				supabase,
 				itemId,
 				updatedItem,
-				currentItem?.updatedAt,
+				expectedUpdatedAt,
 			);
 
 			updateItems((prevItems) =>

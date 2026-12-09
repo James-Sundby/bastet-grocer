@@ -124,6 +124,7 @@ export default function NewItemForm({
 
 							<input
 								type="text"
+								maxLength={50}
 								required
 								value={name}
 								className="input w-full min-w-0 text-base"

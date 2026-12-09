@@ -27,7 +27,10 @@ const friendlyErrorMessages = new Set([
 	"Organization is required.",
 	"List ID is required.",
 	"This item is out of date. Refresh the list and try again.",
-	"Someone else changed this item. Refresh the list and try again.",
+	"Someone else changed or removed this item. Refresh the list and reopen the editor.",
+	"Item name must be 50 characters or less.",
+	"Note must be 120 characters or less.",
+	"Invalid category.",
 	"Quantity change must be -1 or 1.",
 ]);
 

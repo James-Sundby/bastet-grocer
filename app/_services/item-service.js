@@ -1,50 +1,4 @@
-import {
-	isValidItemCategory,
-	normalizeItemNameKey,
-} from "../_utils/itemCategory";
-
-function normalizeItem(item) {
-	const name = item.name?.trim();
-
-	if (!name) {
-		throw new Error("Item name is required.");
-	}
-
-	if (name.length > 50) {
-		throw new Error("Item name must be 50 characters or less.");
-	}
-
-	const note = item.note?.trim() ?? "";
-
-	if (note.length > 120) {
-		throw new Error("Note must be 120 characters or less.");
-	}
-
-	const quantity = Number(item.quantity);
-
-	if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
-		throw new Error("Quantity must be a whole number between 1 and 99.");
-	}
-
-	const category = item.category?.trim().toLowerCase();
-
-	if (!category) {
-		throw new Error("Category is required.");
-	}
-
-	if (!isValidItemCategory(category)) {
-		throw new Error("Invalid category.");
-	}
-
-	return {
-		name,
-		name_key: normalizeItemNameKey(name),
-		quantity,
-		category,
-		note,
-		completed: Boolean(item.completed),
-	};
-}
+import { normalizeItemFields } from "../_utils/itemValidation";
 
 export function mapItemRow(row) {
 	return {
@@ -66,7 +20,11 @@ function throwFriendlyDuplicateError(error) {
 	throw error;
 }
 
-export async function getShoppingList(supabase, listId) {
+export async function getShoppingList(supabase, listId, orgId) {
+	if (!orgId) {
+		throw new Error("Organization ID is required.");
+	}
+
 	if (!listId) {
 		throw new Error("List ID is required.");
 	}
@@ -75,6 +33,7 @@ export async function getShoppingList(supabase, listId) {
 		.from("items")
 		.select("id, name, quantity, category, note, completed, updated_at")
 		.eq("list_id", listId)
+		.eq("org_id", orgId)
 		.order("category", { ascending: true })
 		.order("name", { ascending: true });
 
@@ -94,7 +53,7 @@ export async function addItem(supabase, orgId, listId, item) {
 		throw new Error("List ID is required.");
 	}
 
-	const normalizedItem = normalizeItem(item);
+	const normalizedItem = normalizeItemFields(item);
 
 	const { data, error } = await supabase
 		.rpc("add_or_increment_item", {
@@ -103,7 +62,7 @@ export async function addItem(supabase, orgId, listId, item) {
 			p_quantity: normalizedItem.quantity,
 			p_category: normalizedItem.category,
 			p_note: normalizedItem.note,
-			p_completed: normalizedItem.completed,
+			p_completed: Boolean(item.completed),
 		})
 		.single();
 
@@ -236,7 +195,7 @@ export async function updateItem(supabase, itemId, item, expectedUpdatedAt) {
 		);
 	}
 
-	const normalizedItem = normalizeItem(item);
+	const normalizedItem = normalizeItemFields(item);
 
 	const { data, error } = await supabase
 		.from("items")
@@ -258,7 +217,7 @@ export async function updateItem(supabase, itemId, item, expectedUpdatedAt) {
 
 	if (!data) {
 		throw new Error(
-			"Someone else changed this item. Refresh the list and try again.",
+			"Someone else changed or removed this item. Refresh the list and reopen the editor.",
 		);
 	}
 

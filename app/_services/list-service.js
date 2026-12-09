@@ -23,10 +23,15 @@ function mapListRow(row) {
 	};
 }
 
-export async function getLists(supabase) {
+export async function getLists(supabase, orgId) {
+	if (!orgId) {
+		throw new Error("Organization ID is required.");
+	}
+
 	const { data, error } = await supabase
 		.from("lists")
 		.select(LIST_COLUMNS)
+		.eq("org_id", orgId)
 		.order("created_at", { ascending: true });
 
 	if (error) {

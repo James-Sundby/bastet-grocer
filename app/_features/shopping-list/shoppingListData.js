@@ -47,14 +47,14 @@ export default async function ShoppingListData({ searchParams }) {
 	const supabase = createServerSupabaseClient(token);
 
 	try {
-		const lists = await getLists(supabase);
+		const lists = await getLists(supabase, orgId);
 
 		const requestedList = lists.find((list) => list.id === requestedListId);
 
 		const activeList = requestedList ?? lists[0] ?? null;
 
 		const items = activeList
-			? await getShoppingList(supabase, activeList.id)
+			? await getShoppingList(supabase, activeList.id, orgId)
 			: [];
 
 		return (

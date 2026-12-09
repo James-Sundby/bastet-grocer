@@ -84,7 +84,7 @@ export function useQuickAddPage({
 
 		let isCurrent = true;
 
-		getQuickAddItems(supabase)
+		getQuickAddItems(supabase, quickAddQueryKey)
 			.then((loadedItems) => {
 				if (!isCurrent) {
 					return;

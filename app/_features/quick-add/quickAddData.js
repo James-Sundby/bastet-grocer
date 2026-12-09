@@ -49,8 +49,8 @@ export default async function QuickAddData({ searchParams }) {
 
 	try {
 		const [lists, quickAdds] = await Promise.all([
-			getLists(supabase),
-			getQuickAddItems(supabase),
+			getLists(supabase, orgId),
+			getQuickAddItems(supabase, userId),
 		]);
 
 		const requestedList = lists.find((list) => list.id === requestedListId);
@@ -59,6 +59,7 @@ export default async function QuickAddData({ searchParams }) {
 
 		return (
 			<QuickAddClient
+				key={`${orgId}:${userId}`}
 				orgId={orgId}
 				userId={userId}
 				requestedListId={requestedListId}

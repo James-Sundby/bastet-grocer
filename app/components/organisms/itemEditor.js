@@ -18,6 +18,7 @@ export default function ItemEditor({
 	const isEditing = Boolean(item);
 	const defaultCategory = CATEGORIES[0]?.value ?? "";
 
+	const [expectedUpdatedAt] = useState(() => item?.updatedAt ?? null);
 	const [name, setName] = useState(item?.name ?? "");
 	const [quantity, setQuantity] = useState(item?.quantity ?? 1);
 	const [category, setCategory] = useState(item?.category ?? defaultCategory);
@@ -89,7 +90,11 @@ export default function ItemEditor({
 			setIsSaving(true);
 
 			if (isEditing) {
-				const succeeded = await onUpdateItem(item.id, nextItem);
+				const succeeded = await onUpdateItem(
+					item.id,
+					nextItem,
+					expectedUpdatedAt,
+				);
 
 				if (succeeded !== false) {
 					onCancelEdit();
@@ -162,7 +167,7 @@ export default function ItemEditor({
 					<input
 						type="text"
 						required
-						maxLength={100}
+						maxLength={50}
 						value={name}
 						onChange={handleNameChange}
 						className="input w-full min-w-0 text-base"

@@ -110,7 +110,7 @@ export function useActiveGroceryList({
 
 		let isCurrent = true;
 
-		getLists(supabase)
+		getLists(supabase, orgId)
 			.then(async (loadedLists) => {
 				if (!isCurrent) {
 					return;
@@ -125,7 +125,7 @@ export function useActiveGroceryList({
 						return;
 					}
 
-					availableLists = await getLists(supabase);
+					availableLists = await getLists(supabase, orgId);
 
 					if (!isCurrent) {
 						return;
@@ -177,7 +177,7 @@ export function useActiveGroceryList({
 
 		const refreshLists = async () => {
 			try {
-				const loadedLists = await getLists(supabase);
+				const loadedLists = await getLists(supabase, orgId);
 
 				if (!isCurrent) {
 					return;

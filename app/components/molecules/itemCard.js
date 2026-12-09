@@ -20,6 +20,7 @@ export default function ItemCard({
 	category,
 	note = "",
 	completed = false,
+	updatedAt = null,
 	onDelete,
 	onStatusChange,
 	onAdd,
@@ -36,6 +37,7 @@ export default function ItemCard({
 	const [actionMode, setActionMode] = useState("closed");
 	const [isSaving, setIsSaving] = useState(false);
 	const [draftItem, setDraftItem] = useState(editableItem);
+	const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(null);
 
 	const isList = variant === "list";
 	const isQuickAdd = variant === "quick-add";
@@ -57,6 +59,7 @@ export default function ItemCard({
 
 	const startEditMode = () => {
 		resetDraft();
+		setExpectedUpdatedAt(updatedAt);
 		setActionMode("edit");
 	};
 
@@ -131,12 +134,16 @@ export default function ItemCard({
 		try {
 			setIsSaving(true);
 
-			const wasUpdated = await onUpdate?.(id, {
-				...draftItem,
-				name: trimmedName,
-				quantity: safeQuantity,
-				note: draftItem.note.trim(),
-			});
+			const wasUpdated = await onUpdate?.(
+				id,
+				{
+					...draftItem,
+					name: trimmedName,
+					quantity: safeQuantity,
+					note: draftItem.note.trim(),
+				},
+				expectedUpdatedAt,
+			);
 
 			if (wasUpdated !== false) {
 				setActionMode("closed");
@@ -351,7 +358,7 @@ function ItemEditForm({ draftItem, isSaving, onChange, onCancel, onSubmit }) {
 				<input
 					type="text"
 					required
-					maxLength={100}
+					maxLength={50}
 					value={draftItem.name}
 					onChange={(event) => onChange("name", event.target.value)}
 					className="input w-full min-w-0 text-base"

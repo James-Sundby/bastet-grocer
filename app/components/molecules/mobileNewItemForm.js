@@ -123,6 +123,7 @@ export default function MobileNewItemForm({
 			<div className="flex items-center gap-2">
 				<input
 					type="text"
+					maxLength={50}
 					aria-label="Item name"
 					placeholder="Add an item..."
 					value={draft.name}
