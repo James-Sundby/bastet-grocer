@@ -63,10 +63,9 @@ export default function ShoppingListHeader({
 							href={
 								activeListId ? `/quick-add?list=${activeListId}` : "/quick-add"
 							}
-							className="btn btn-outline btn-lg lg:btn-md h-auto px-4 py-2"
+							className="btn btn-soft btn-lg lg:btn-md h-auto px-4 py-2"
 						>
-							Go to Quick Adds
-							<ArrowRightIcon size="size-4" />
+							See my Quick Adds
 						</Link>
 
 						{listManager}

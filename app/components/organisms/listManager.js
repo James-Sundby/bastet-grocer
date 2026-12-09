@@ -1,19 +1,191 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import {
-	CancelIcon,
-	CloseIcon,
-	ListIcon,
-	PlusIcon,
-	SaveIcon,
-	TrashIcon,
-} from "../atoms/icons";
+import { EditIcon, TrashIcon } from "../atoms/icons";
 import Toast from "../atoms/toast";
+
+function ListNameForm({
+	label,
+	value,
+	onChange,
+	onSubmit,
+	onCancel,
+	placeholder,
+	originalTitle = "",
+	submitLabel,
+	pendingLabel,
+	isPending,
+	isBusy,
+}) {
+	const inputId = useId();
+
+	const trimmedValue = value.trim();
+
+	const canSubmit =
+		Boolean(trimmedValue) && trimmedValue !== originalTitle.trim();
+
+	const isEditing = Boolean(onCancel);
+
+	return (
+		<form onSubmit={onSubmit} className="flex w-full min-w-0 flex-col gap-1">
+			<label htmlFor={inputId} className="text-sm font-semibold">
+				{label}
+			</label>
+
+			<div
+				className={
+					isEditing ? "flex flex-col gap-2" : "flex items-center gap-2"
+				}
+			>
+				<input
+					id={inputId}
+					type="text"
+					value={value}
+					onChange={(event) => onChange(event.target.value)}
+					className="input w-full min-w-0  text-base"
+					placeholder={placeholder}
+					maxLength={50}
+					required
+					disabled={isBusy}
+				/>
+
+				<div className={isEditing ? "grid grid-cols-2 gap-2" : "shrink-0"}>
+					{isEditing && (
+						<button
+							type="button"
+							className="btn btn-outline"
+							onClick={onCancel}
+							disabled={isBusy}
+						>
+							Cancel
+						</button>
+					)}
+
+					<button
+						type="submit"
+						aria-label={isPending ? pendingLabel : submitLabel}
+						className={`btn btn-primary ${isEditing ? "w-full" : "w-20"}`}
+						disabled={isBusy || !canSubmit}
+					>
+						{isPending ? (
+							<span
+								aria-hidden="true"
+								className="loading loading-spinner loading-sm"
+							/>
+						) : (
+							submitLabel
+						)}
+					</button>
+				</div>
+			</div>
+		</form>
+	);
+}
+
+function GroceryListRow({
+	list,
+	isActive,
+	isBusy,
+	canDelete,
+	onSelect,
+	onRename,
+	onDelete,
+}) {
+	return (
+		<div className="flex items-center gap-2">
+			<button
+				type="button"
+				aria-current={isActive ? "true" : undefined}
+				aria-label={
+					isActive
+						? `${list.title}, active shopping list`
+						: `Switch to ${list.title}`
+				}
+				onClick={onSelect}
+				disabled={isBusy || isActive}
+				className="flex min-w-0 flex-1 flex-col items-start gap-1 rounded-field px-2 py-2 text-left text-base-content enabled:hover:bg-base-200"
+			>
+				<span className="w-full wrap-break-word font-semibold">
+					{list.title}
+				</span>
+
+				{isActive && (
+					<span className="badge badge-soft badge-primary badge-sm">
+						Active list
+					</span>
+				)}
+			</button>
+
+			<button
+				type="button"
+				aria-label={`Rename ${list.title}`}
+				title={`Rename ${list.title}`}
+				onClick={onRename}
+				disabled={isBusy}
+				className="btn btn-square btn-outline shrink-0"
+			>
+				<EditIcon size="size-4" />
+			</button>
+
+			{canDelete && (
+				<button
+					type="button"
+					aria-label={`Delete ${list.title}`}
+					title={`Delete ${list.title}`}
+					onClick={onDelete}
+					disabled={isBusy}
+					className="btn btn-square btn-outline btn-error shrink-0"
+				>
+					<TrashIcon size="size-4" />
+				</button>
+			)}
+		</div>
+	);
+}
+
+function DeleteListConfirmation({
+	list,
+	onCancel,
+	onConfirm,
+	isDeleting,
+	isBusy,
+}) {
+	return (
+		<section className="flex flex-col gap-3 rounded-box border border-error/20 bg-error/10 p-3">
+			<h3 className="wrap-break-word font-semibold text-error">
+				Delete {list.title}?
+			</h3>
+
+			<p className="text-sm text-error">
+				This will permanently delete this shopping list. This action cannot be
+				undone.
+			</p>
+
+			<div className="grid grid-cols-2 gap-2">
+				<button
+					type="button"
+					className="btn btn-outline"
+					onClick={onCancel}
+					disabled={isBusy}
+				>
+					Cancel
+				</button>
+
+				<button
+					type="button"
+					className="btn btn-error"
+					onClick={onConfirm}
+					disabled={isBusy}
+				>
+					{isDeleting ? "Deleting..." : "Delete List"}
+				</button>
+			</div>
+		</section>
+	);
+}
 
 export default function ListManager({
 	lists,
-	activeList,
 	activeListId,
 	onSelectList,
 	onCreateList,
@@ -23,20 +195,23 @@ export default function ListManager({
 }) {
 	const modalRef = useRef(null);
 	const titleId = useId();
-	const createInputId = useId();
-	const renameInputId = useId();
 
 	const [newListTitle, setNewListTitle] = useState("");
 	const [renameTitle, setRenameTitle] = useState("");
-	const [isCreating, setIsCreating] = useState(false);
-	const [isRenaming, setIsRenaming] = useState(false);
-	const [isDeleting, setIsDeleting] = useState(false);
-	const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+	const [listAction, setListAction] = useState(null);
+	const [pendingAction, setPendingAction] = useState(null);
 
-	const activeTitle = activeList?.title ?? "";
-	const trimmedNewListTitle = newListTitle.trim();
-	const trimmedRenameTitle = renameTitle.trim();
-	const isBusy = isCreating || isRenaming || isDeleting;
+	const isCreating = pendingAction === "create";
+	const isRenaming = pendingAction === "rename";
+	const isDeleting = pendingAction === "delete";
+	const isBusy = pendingAction !== null;
+
+	const hasMultipleLists = lists.length > 1;
+
+	const resetListAction = () => {
+		setListAction(null);
+		setRenameTitle("");
+	};
 
 	const openModal = () => {
 		const modal = modalRef.current;
@@ -44,88 +219,115 @@ export default function ListManager({
 		if (!modal || modal.open) return;
 
 		setNewListTitle("");
-		setRenameTitle(activeTitle);
-		setIsConfirmingDelete(false);
+		resetListAction();
 
 		modal.showModal();
+	};
+
+	const closeModal = () => {
+		modalRef.current?.close();
+	};
+
+	const handleSelectList = (listId) => {
+		if (isBusy || !listId || listId === activeListId) return;
+
+		onSelectList(listId);
+		closeModal();
+	};
+
+	const startRename = (list) => {
+		if (isBusy) return;
+
+		setRenameTitle(list.title);
+
+		setListAction({
+			type: "rename",
+			listId: list.id,
+		});
+	};
+
+	const startDelete = (listId) => {
+		if (isBusy || !hasMultipleLists) return;
+
+		setRenameTitle("");
+
+		setListAction({
+			type: "delete",
+			listId,
+		});
 	};
 
 	const handleCreate = async (event) => {
 		event.preventDefault();
 
-		if (!trimmedNewListTitle || isBusy) return;
+		const trimmedTitle = newListTitle.trim();
 
-		setIsCreating(true);
+		if (!trimmedTitle || isBusy) return;
+
+		setPendingAction("create");
 
 		try {
-			const newList = await onCreateList(trimmedNewListTitle);
+			const newList = await onCreateList(trimmedTitle);
 
 			if (newList) {
 				setNewListTitle("");
-				setRenameTitle(newList.title);
-				setIsConfirmingDelete(false);
-				modalRef.current?.close();
+				resetListAction();
+				closeModal();
 			}
 		} finally {
-			setIsCreating(false);
+			setPendingAction(null);
 		}
 	};
 
-	const handleRename = async (event) => {
+	const handleRename = async (event, list) => {
 		event.preventDefault();
 
+		const trimmedTitle = renameTitle.trim();
+
+		if (isBusy || !trimmedTitle || trimmedTitle === list.title.trim()) {
+			return;
+		}
+
+		setPendingAction("rename");
+
+		try {
+			const renamedList = await onRenameList(list.id, trimmedTitle);
+
+			if (renamedList) {
+				resetListAction();
+			}
+		} finally {
+			setPendingAction(null);
+		}
+	};
+
+	const handleDelete = async (listId) => {
 		if (
 			isBusy ||
-			!activeListId ||
-			!trimmedRenameTitle ||
-			trimmedRenameTitle === activeTitle.trim()
+			!hasMultipleLists ||
+			listAction?.type !== "delete" ||
+			listAction.listId !== listId ||
+			!lists.some((list) => list.id === listId)
 		) {
 			return;
 		}
 
-		setIsRenaming(true);
+		const isDeletingActiveList = listId === activeListId;
+
+		setPendingAction("delete");
 
 		try {
-			const renamedList = await onRenameList(activeListId, trimmedRenameTitle);
-
-			if (renamedList) {
-				setRenameTitle(renamedList.title);
-				setIsConfirmingDelete(false);
-			}
-		} finally {
-			setIsRenaming(false);
-		}
-	};
-
-	const handleSelectList = (event) => {
-		const nextListId = event.target.value;
-
-		if (isBusy || !nextListId || nextListId === activeListId) {
-			return;
-		}
-
-		onSelectList(nextListId);
-		modalRef.current?.close();
-	};
-
-	const handleDelete = async () => {
-		if (isBusy || !activeListId || lists.length <= 1) return;
-
-		if (!isConfirmingDelete) {
-			setIsConfirmingDelete(true);
-			return;
-		}
-
-		setIsDeleting(true);
-
-		try {
-			const deletedListId = await onDeleteList(activeListId);
+			const deletedListId = await onDeleteList(listId);
 
 			if (deletedListId) {
-				modalRef.current?.close();
+				resetListAction();
+
+				if (isDeletingActiveList) {
+					closeModal();
+				}
 			}
 		} finally {
-			setIsDeleting(false);
+			setPendingAction(null);
 		}
 	};
 
@@ -133,11 +335,10 @@ export default function ListManager({
 		<>
 			<button
 				type="button"
-				className="btn btn-lg lg:btn-md btn-outline h-auto px-4 py-2"
+				className="btn btn-lg lg:btn-md btn-soft h-auto px-4 py-2"
 				onClick={openModal}
 			>
 				Manage my Lists
-				<ListIcon size="size-4" />
 			</button>
 
 			<dialog
@@ -145,177 +346,109 @@ export default function ListManager({
 				className="modal modal-top sm:modal-middle"
 				aria-labelledby={titleId}
 				data-inline-toasts={toasts ? "" : undefined}
-				onClose={() => setIsConfirmingDelete(false)}
+				onClose={resetListAction}
 				onCancel={(event) => {
 					if (isBusy) {
 						event.preventDefault();
 					}
 				}}
 			>
-				<div className="modal-box text-left">
-					<div>
-						<h3 id={titleId} className="text-xl font-bold">
+				<div className="modal-box flex w-full max-w-none flex-col p-0 text-left sm:max-w-md">
+					<header className="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 bg-base-200 px-4 py-3">
+						<h2 id={titleId} className="text-lg font-bold">
 							Manage Shopping Lists
-						</h3>
+						</h2>
 
-						<p className="mt-1 text-sm text-base-content/70">
-							Switch lists, create a new list, or edit the current one.
-						</p>
-					</div>
-
-					<div className="mt-5 flex flex-col gap-4">
-						{lists.length > 1 && (
-							<label className="flex w-full min-w-0 flex-col gap-1">
-								<span className="text-sm font-semibold">
-									Change Active List
-								</span>
-
-								<select
-									className="select w-full min-w-0 text-base"
-									value={activeListId ?? ""}
-									onChange={handleSelectList}
-									disabled={isBusy}
-								>
-									{lists.map((list) => (
-										<option key={list.id} value={list.id}>
-											{list.title}
-										</option>
-									))}
-								</select>
-							</label>
-						)}
-
-						<form
-							className="flex w-full flex-col gap-1"
-							onSubmit={handleCreate}
-						>
-							<label htmlFor={createInputId} className="text-sm font-semibold">
-								Create a New List
-							</label>
-
-							<div className="flex gap-2">
-								<input
-									id={createInputId}
-									type="text"
-									value={newListTitle}
-									onChange={(event) => setNewListTitle(event.target.value)}
-									className="input min-w-0 flex-1 text-base"
-									placeholder="Costco run"
-									maxLength={50}
-									disabled={isBusy}
-								/>
-
-								<button
-									type="submit"
-									className="btn btn-primary h-auto shrink-0 px-4 py-2"
-									disabled={isBusy || !trimmedNewListTitle}
-								>
-									{isCreating ? "Creating..." : "Create"}
-									<PlusIcon size="size-4" />
-								</button>
-							</div>
-						</form>
-
-						<form
-							className="flex w-full flex-col gap-1"
-							onSubmit={handleRename}
-						>
-							<label htmlFor={renameInputId} className="text-sm font-semibold">
-								Rename Current List
-							</label>
-
-							<div className="flex gap-2">
-								<input
-									id={renameInputId}
-									type="text"
-									value={renameTitle}
-									onChange={(event) => {
-										setRenameTitle(event.target.value);
-										setIsConfirmingDelete(false);
-									}}
-									className="input min-w-0 flex-1 text-base"
-									maxLength={50}
-									disabled={isBusy || !activeListId}
-								/>
-
-								<button
-									type="submit"
-									className="btn btn-outline h-auto shrink-0 px-4 py-2"
-									disabled={
-										isBusy ||
-										!activeListId ||
-										!trimmedRenameTitle ||
-										trimmedRenameTitle === activeTitle.trim()
-									}
-								>
-									{isRenaming ? "Saving..." : "Save"}
-									<SaveIcon size="size-4" />
-								</button>
-							</div>
-						</form>
-
-						<div className="card card-sm bg-error/10">
-							<div className="card-body">
-								<p className="card-title text-error">Delete Current List</p>
-
-								{isConfirmingDelete && (
-									<p className="text-sm font-medium text-error">
-										Click confirm to permanently delete{" "}
-										<span className="font-bold">
-											{activeTitle || "this list"}
-										</span>
-										.
-									</p>
-								)}
-
-								<div className="mt-4 grid grid-cols-2 gap-2">
-									{isConfirmingDelete && (
-										<button
-											type="button"
-											className="btn btn-outline h-auto px-4 py-2"
-											onClick={() => setIsConfirmingDelete(false)}
-											disabled={isBusy}
-										>
-											Cancel
-											<CancelIcon size="size-4" />
-										</button>
-									)}
-
-									<button
-										type="button"
-										className={`btn btn-error h-auto px-4 py-2 ${
-											isConfirmingDelete ? "" : "btn-outline col-span-2"
-										}`}
-										disabled={isBusy || !activeListId || lists.length <= 1}
-										onClick={handleDelete}
-									>
-										{lists.length <= 1
-											? "Can't delete only list"
-											: isDeleting
-												? "Deleting..."
-												: isConfirmingDelete
-													? "Confirm"
-													: "Delete"}
-										<TrashIcon size="size-4" />
-									</button>
-								</div>
-							</div>
-						</div>
-
-						<Toast toasts={toasts} inline />
-					</div>
-
-					<div className="modal-action">
 						<form method="dialog">
 							<button
 								type="submit"
-								className="btn btn-outline h-auto px-4 py-2"
+								className="btn btn-neutral h-auto px-4 py-2"
 								disabled={isBusy}
 							>
-								Close
-								<CloseIcon size="size-4" />
+								Done
 							</button>
 						</form>
+					</header>
+
+					<div className="flex flex-col gap-4 p-4">
+						<section className="flex flex-col gap-2">
+							<h3 className="text-sm font-semibold">Your Shopping Lists</h3>
+
+							<ul className="flex flex-col gap-2">
+								{lists.map((list) => {
+									const isActive = list.id === activeListId;
+
+									const isEditingThisList =
+										listAction?.type === "rename" &&
+										listAction.listId === list.id;
+
+									const isDeletingThisList =
+										listAction?.type === "delete" &&
+										listAction.listId === list.id &&
+										hasMultipleLists;
+
+									return (
+										<li
+											key={list.id}
+											className={`min-w-0 rounded-box border p-3 ${
+												isActive
+													? "border-primary/40 bg-primary/5"
+													: "border-base-300 bg-base-100"
+											}`}
+										>
+											{isEditingThisList ? (
+												<ListNameForm
+													label={`Rename ${list.title}`}
+													value={renameTitle}
+													originalTitle={list.title}
+													onChange={setRenameTitle}
+													onSubmit={(event) => handleRename(event, list)}
+													onCancel={resetListAction}
+													submitLabel="Save"
+													pendingLabel="Renaming list"
+													isPending={isRenaming}
+													isBusy={isBusy}
+												/>
+											) : isDeletingThisList ? (
+												<DeleteListConfirmation
+													list={list}
+													onCancel={resetListAction}
+													onConfirm={() => handleDelete(list.id)}
+													isDeleting={isDeleting}
+													isBusy={isBusy}
+												/>
+											) : (
+												<GroceryListRow
+													list={list}
+													isActive={isActive}
+													isBusy={isBusy}
+													canDelete={hasMultipleLists}
+													onSelect={() => handleSelectList(list.id)}
+													onRename={() => startRename(list)}
+													onDelete={() => startDelete(list.id)}
+												/>
+											)}
+										</li>
+									);
+								})}
+							</ul>
+						</section>
+
+						<div className="border-t border-base-300 pt-4">
+							<ListNameForm
+								label="Create a New List"
+								value={newListTitle}
+								onChange={setNewListTitle}
+								onSubmit={handleCreate}
+								placeholder="Costco run"
+								submitLabel="Create"
+								pendingLabel="Creating list"
+								isPending={isCreating}
+								isBusy={isBusy}
+							/>
+						</div>
+
+						<Toast toasts={toasts} inline />
 					</div>
 				</div>
 

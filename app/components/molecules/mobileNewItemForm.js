@@ -162,15 +162,17 @@ export default function MobileNewItemForm({
 
 				<button
 					type="button"
+					aria-label={isExpanded ? "Hide item details" : "Edit item details"}
+					title={isExpanded ? "Hide item details" : "Edit item details"}
 					aria-expanded={isExpanded}
 					aria-controls={isExpanded ? detailsId : undefined}
 					onClick={() => setIsExpanded((current) => !current)}
-					className="btn btn-outline btn-sm h-auto shrink-0 px-4 py-2"
+					className="btn btn-outline btn-square shrink-0"
 				>
 					{isExpanded ? (
-						<CloseIcon className="size-4" />
+						<CloseIcon size="size-4" />
 					) : (
-						<EditIcon className="size-4" />
+						<EditIcon size="size-4" />
 					)}
 				</button>
 			</div>

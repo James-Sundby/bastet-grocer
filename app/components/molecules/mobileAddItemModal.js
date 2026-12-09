@@ -27,9 +27,9 @@ export default function MobileAddItemModal({
 			<button
 				type="button"
 				onClick={openModal}
-				className="btn btn-primary w-full"
+				className="btn btn-lg btn-primary w-full"
 			>
-				+ Add Items
+				Add New Item
 			</button>
 
 			<dialog

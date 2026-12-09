@@ -58,13 +58,13 @@ export default function ItemList({
 		<section className="w-full space-y-4">
 			<div
 				role="tablist"
-				className="tabs tabs-box flex w-full flex-nowrap rounded-box bg-base-300 p-1"
+				className="tabs tabs-box flex w-full flex-nowrap gap-2 rounded-box bg-base-300 p-2"
 			>
 				<input
 					type="radio"
 					name={`${sortGroupId}-sort-options`}
 					role="tab"
-					className="tab h-auto w-1/2 px-4 py-2 font-bold checked:bg-primary checked:text-primary-content"
+					className="tab h-auto w-1/2 px-4 py-2 font-bold "
 					aria-label="Sort by Department"
 					checked={sortBy === "category"}
 					onChange={() => setSortBy("category")}
@@ -74,7 +74,7 @@ export default function ItemList({
 					type="radio"
 					name={`${sortGroupId}-sort-options`}
 					role="tab"
-					className="tab h-auto w-1/2 px-4 py-2 font-bold checked:bg-primary checked:text-primary-content"
+					className="tab h-auto w-1/2 px-4 py-2 font-bold "
 					aria-label="Sort by Name"
 					checked={sortBy === "name"}
 					onChange={() => setSortBy("name")}
