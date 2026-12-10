@@ -10,11 +10,12 @@ Keep maintenance proportional to the size of the application. Backups are manual
 - [ ] Start Docker Desktop, run `npm run backup:db` and review the backup log and metadata.
 - [ ] Review recent application errors and confirm core shopping workflows operate normally.
 
-A weekly backup schedule can leave up to a week of changes unrecoverable if a backup is missed or the database is lost; back up more often when data matters. Do not use `npm audit fix --force` as routine maintenance.
+With successful weekly backups, up to a week of changes may be unrecoverable if the database is lost. Missed backups can extend that window; back up more often when data matters. Do not use `npm audit fix --force` as routine maintenance.
 
 ## Monthly
 
 - [ ] Review dependency releases and plan upgrades on a feature branch.
+- [ ] After dependency updates, run unit tests, lint, build and dependency audits before merging.
 - [ ] Review Vercel deployment errors, usage and environment settings.
 - [ ] Review Supabase Advisors and project usage.
 - [ ] Review Clerk authentication/organization settings and usage.
@@ -24,7 +25,7 @@ A weekly backup schedule can leave up to a week of changes unrecoverable if a ba
 ## Quarterly
 
 - [ ] Perform an isolated backup restoration exercise; record the date, result and any procedure changes.
-- [ ] Review database authorization tests and household isolation.
+- [ ] Review household isolation and authorization; review database authorization tests once implemented.
 - [ ] Review GitHub branch protections, repository secrets and release workflow.
 - [ ] Verify the documentation is still accurate.
 
@@ -39,10 +40,13 @@ A weekly backup schedule can leave up to a week of changes unrecoverable if a ba
 Current commands:
 
 ```cmd
+npm test
 npm run lint
 npm run build
+npm audit
+npm audit --omit=dev
 ```
 
-Add unit, database and end-to-end test commands to this document once those suites have been implemented and verified. Required CI checks are a planned improvement, not assumed to be configured.
+Unit tests must pass before merging changes. Run the same checks after dependency upgrades or significant refactors. Add database, integration and end-to-end test commands when those suites have been implemented and verified. Required CI checks are a planned improvement, not assumed to be configured.
 
-See [database workflow](DATABASE.md) and [backup and recovery](BACKUP-AND-RECOVERY.md).
+See [testing](TESTING.md), [database workflow](DATABASE.md) and [backup and recovery](BACKUP-AND-RECOVERY.md).

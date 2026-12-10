@@ -33,6 +33,7 @@ The project also serves as a portfolio application for exploring authentication,
 - [Database Development](docs/DATABASE.md)
 - [Backup and Recovery](docs/BACKUP-AND-RECOVERY.md)
 - [Maintenance](docs/MAINTENANCE.md)
+- [Testing](docs/TESTING.md)
 
 ## License
 
