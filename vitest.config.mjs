@@ -12,5 +12,10 @@ export default defineConfig({
 		include: ["tests/unit/**/*.test.js"],
 		clearMocks: true,
 		restoreMocks: true,
+		coverage: {
+			provider: "v8",
+			include: ["app/_utils/**/*.js"],
+			reporter: ["text", "html"],
+		},
 	},
 });

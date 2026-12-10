@@ -11,6 +11,7 @@ Run commands from the repository root with Node.js 24 and dependencies installed
 | `npm test` | Run the unit test suite once |
 | `npm run test:watch` | Run tests in watch mode during development |
 | `npm test -- tests/unit/utils/listSelection.test.js` | Run an individual test file |
+| `npm run test:coverage` | Run unit tests and generate a coverage report |
 | `npm run lint` | Check code quality using Biome |
 | `npm run build` | Verify the Next.js production build |
 
@@ -49,6 +50,43 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 
 These suites are implemented and reported passing. Test totals may change as cases are added; use the runner output as the source of truth.
 
+## Coverage reporting
+
+Bastet Grocer uses Vitest's V8 coverage provider to measure
+unit test coverage across the application utilities in
+`app/_utils/`.
+
+Generate a coverage report:
+
+```cmd
+npm run test:coverage
+```
+
+Coverage results are displayed in the terminal, and a
+detailed HTML report is generated in `coverage/`.
+
+On Windows, open the HTML report using:
+
+```cmd
+start coverage\index.html
+```
+
+The report includes:
+
+- Statement coverage
+- Branch coverage
+- Function coverage
+- Line coverage
+
+Coverage reporting is used to identify untested behaviour
+and meaningful gaps in the existing test suites.
+
+There are currently no enforced minimum coverage thresholds.
+The goal is to test meaningful application behaviour rather
+than pursue an arbitrary coverage percentage.
+
+Generated coverage reports are excluded from version control.
+
 ## Writing tests
 
 - Test observable behaviour rather than private implementation details.
@@ -60,7 +98,7 @@ These suites are implemented and reported passing. Test totals may change as cas
 - Reproduce bugs with regression tests before changing behaviour where practical.
 - Follow the existing Biome formatting conventions.
 
-Run tests during development and before merging. A failing test should be investigated rather than deleted or weakened merely to make the suite pass. Review coverage reports for important untested paths when available; a high coverage percentage is not proof of correctness. Coverage commands and thresholds should be documented once the configuration is verified.
+Run tests during development and before merging. A failing test should be investigated rather than deleted or weakened merely to make the suite pass. Review coverage reports for important untested paths; a high coverage percentage is not proof of correctness.
 
 ## Troubleshooting
 
@@ -80,7 +118,7 @@ The installation was repaired by reinstalling with optional dependencies include
 | Layer | Tool | Status |
 | --- | --- | --- |
 | JavaScript unit tests | Vitest | Implemented |
-| Coverage reporting | Vitest | Verify configuration and document commands |
+| Coverage reporting | Vitest | Implemented |
 | React components and hooks | React Testing Library / Vitest | Planned |
 | Database functions, constraints and RLS | pgTAP / local Supabase | Planned |
 | End-to-end application workflows | Playwright | Planned |

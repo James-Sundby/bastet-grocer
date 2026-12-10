@@ -39,3 +39,4 @@ next-env.d.ts
 
 # Vitest reports and artifacts
 .vitest/
+coverage/
