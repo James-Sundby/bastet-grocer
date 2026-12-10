@@ -67,7 +67,13 @@ export default async function ShoppingListData({ searchParams }) {
 				initialItems={items}
 			/>
 		);
-	} catch {
+	} catch (error) {
+		if (process.env.NODE_ENV === "development") {
+			console.error("[ShoppingListData] Failed to load", {
+				code: error?.code,
+				message: error?.message,
+			});
+		}
 		return (
 			<GroceryPageShell>
 				<PageLoadAlert

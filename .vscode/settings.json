@@ -35,5 +35,8 @@
 		"supabase",
 		"tailwindcss",
 		"Warman"
-	]
+	],
+	"json.schemaDownload.trustedDomains": {
+		"https://supabase.com/schemas/": true
+	}
 }

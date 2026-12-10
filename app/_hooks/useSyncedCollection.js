@@ -45,7 +45,14 @@ export function useSyncedCollection({
 					syncError: false,
 				});
 			},
-			onError: () => {
+			onError: (error) => {
+				if (process.env.NODE_ENV === "development") {
+					console.error("[useSyncedCollection] Failed to load", {
+						table: realtimeTable,
+						code: error?.code,
+						message: error?.message,
+					});
+				}
 				setState((current) => {
 					if (current.queryKey === queryKey && current.status === "success") {
 						return { ...current, syncError: true };

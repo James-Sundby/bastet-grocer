@@ -28,9 +28,12 @@ The project also serves as a portfolio application for exploring authentication,
 - **DaisyUI** - UI components and application theme
 - **Vercel** - Application hosting
 
-## Contributing
+## Development Documentation
 
-If you have suggestions or improvements, feel free to open an issue or submit a pull request.
+- [Database Development](docs/DATABASE.md)
+- [Backup and Recovery](docs/BACKUP-AND-RECOVERY.md)
+- [Maintenance](docs/MAINTENANCE.md)
+- [Testing](docs/TESTING.md)
 
 ## License
 
