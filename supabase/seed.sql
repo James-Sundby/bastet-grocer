@@ -1,0 +1,5 @@
+-- Bastet Grocer development and test fixtures.
+--
+-- Required reference data is managed through migrations.
+-- Fictional shopping lists and grocery items will be added here.
+-- Never include production user data in this file.
