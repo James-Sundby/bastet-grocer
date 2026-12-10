@@ -10,7 +10,9 @@
 		"format": "biome format --write .",
 		"check": "biome check .",
 		"check:fix": "biome check --write .",
-		"backup:db": "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./scripts/backup-database.ps1"
+		"backup:db": "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./scripts/backup-database.ps1",
+		"test": "vitest run",
+		"test:watch": "vitest"
 	},
 	"dependencies": {
 		"@clerk/nextjs": "^7.5.14",
@@ -33,6 +35,7 @@
 		"next": "16.5.1",
 		"postcss": "^8",
 		"supabase": "^3.6.0",
-		"tailwindcss": "^4.0.14"
+		"tailwindcss": "^4.0.14",
+		"vitest": "^5.1.2"
 	}
 }
