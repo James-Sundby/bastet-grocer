@@ -123,6 +123,14 @@ Polling can conceal a broken Realtime connection. Successful polling is not suff
 
 Existing item name, note and title limits remain 50, 120 and 50 UTF-16 code units respectively, matching browser `maxLength`. PostgreSQL character counts can differ for supplementary Unicode characters. Client validation is not a security boundary; database constraints, RLS and RPCs remain authoritative. Combined-quantity overflow, completed-item addition and other database business rules are addressed separately. New friendly validation messages are allowlisted; an invalid internal completion status is recorded as a sanitized error rather than displayed verbatim. See [testing](TESTING.md) for regression checks.
 
+## Authentication and household initialization
+
+The Shopping List and Quick Add server data components retain `connection()` and existing Clerk redirects for unauthenticated requests. A signed-in request with an unavailable Supabase token instead receives a recoverable loading alert. The shared client `HouseholdSessionGate` checks both Clerk auth and session readiness, matching user/organization IDs against the server props and matching the active session ID. Standard admin/member roles (with or without the `org:` prefix) are supported; other roles receive an access message rather than mounting grocery controls. This is a UI policy, not a replacement for RLS. The client content remounts on identity/session changes. An unresolved session wait shows a manual retry after eight seconds; there is no automatic reload. If readiness returns, content is rendered normally.
+
+The browser Supabase client requests a Clerk session token with the intended `organizationId` and rejects unavailable tokens instead of falling back to anonymous requests. Tokens and household identifiers are not included in custom logs. Already submitted mutations may finish in the original household; stale coordinator results are ignored. The `household.session` operation records a sanitized timeout diagnostic.
+
+Default list initialization remains a client-side collection operation, not a server render/prefetch write. `loadHouseholdLists` reads the household's lists, calls the existing `ensure_default_list` RPC only when empty and current, then re-reads the collection if still current. The RPC retains its database-side authorization and advisory lock. Do not create another default-list insertion path or loosen permissions to resolve a transient session error. Use the authentication checks in [testing](TESTING.md) to investigate new-household failures. Actual Clerk and database concurrency behaviour still requires integration testing.
+
 ## Branch protection
 
 The `main` branch is protected by the active `Protect main` GitHub ruleset. Changes must be submitted through a pull request and satisfy the following requirements:

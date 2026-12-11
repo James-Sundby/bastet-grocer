@@ -5,6 +5,7 @@ import { getFriendlyErrorMessage } from "./errorHandling";
 const operations = new Set([
 	"categoryPreferences.load",
 	"categoryPreferences.upsert",
+	"household.session",
 	"itemForm.rememberCategory",
 	"itemForm.submit",
 	"items.add",
@@ -82,6 +83,7 @@ const diagnosticMessages = new Set([
 	"Quick add ID is required.",
 	"Quantity change must be -1 or 1.",
 	"No household shopping lists are available.",
+	"Household session is not ready.",
 	"Supabase access token is required.",
 	"This view is no longer active.",
 ]);

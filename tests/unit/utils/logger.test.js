@@ -286,3 +286,21 @@ describe("validation diagnostics", () => {
 		});
 	});
 });
+
+it("records a household session timeout without identifiers", () => {
+	expect(
+		captureWithLevel(
+			"household.session",
+			new Error("Household session is not ready."),
+		),
+	).toEqual({
+		level: "error",
+		args: [
+			"[Bastet Grocer]",
+			{
+				operation: "household.session",
+				error: { type: "Error", message: "Household session is not ready." },
+			},
+		],
+	});
+});

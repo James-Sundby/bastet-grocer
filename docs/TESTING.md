@@ -45,6 +45,7 @@ tests/
     └── utils/
         ├── errorHandling.test.js
         ├── householdPermissions.test.js
+        ├── householdSession.test.js
         ├── itemCategory.test.js
         ├── itemForm.test.js
         ├── itemSorting.test.js
@@ -66,6 +67,7 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 | `errorHandling.js` | Allowlisted user-facing messages, permission failures, RPC recovery messages and safe fallbacks |
 | `logger.js` | Sanitized diagnostics, error causes, warning/error severity and logging failure isolation |
 | `householdPermissions.js` | Administrator/member permissions and unsupported roles |
+| `householdSession.js` | Clerk readiness, identity and session matching, supported roles, organization-scoped token retrieval and missing-token failures |
 | `itemCategory.js` | Name normalization, remembered preferences, keyword matching and category fallback |
 | `itemForm.js` | Draft initialization, category resolution, field transformations and preserving input during submission |
 | `itemSorting.js` | Name comparison and category ordering |
@@ -82,12 +84,12 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 | --- | --- |
 | `item-service.js` | Duplicate names, missing or unavailable rows, quantity errors, stale edits and successful responses |
 | `quick-add-service.js` | Combined quantity overflow, duplicate names, missing rows, stale edits and successful responses |
-| `list-service.js` | List title validation before writes, list renaming, unavailable rows and error propagation |
+| `list-service.js` | List title validation before writes, list renaming, unavailable rows, error propagation and default-list initialization/disposal guards |
 | `item-category-preference-service.js` | Reject malformed names and invalid categories before contacting Supabase |
 
 The shared `supabaseMock.js` provides mocked Supabase query builders. These tests verify JavaScript service behaviour without network access; they do not verify actual PostgreSQL constraints, RPC semantics or RLS policies.
 
-Test totals change as cases are added; use the runner output as the source of truth. The Phase 5.1 patches add service and diagnostic tests to the original utility suites. Phase 5.2 adds 12 pending-operation and 14 Realtime subscription cases (316 expected tests across 14 suites at the end of Phase 5.2). Phase 5.3 adds 76 validation regression cases (392 expected tests across 16 files). Run the complete Vitest suite locally and in CI before merging.
+Test totals change as cases are added; use the runner output as the source of truth. The Phase 5.1 patches add service and diagnostic tests to the original utility suites. Phase 5.2 adds 12 pending-operation and 14 Realtime subscription cases (316 expected tests across 14 suites at the end of Phase 5.2). Phase 5.3 adds 76 validation regression cases (392 expected tests across 16 files). Phase 5.4 adds 31 authentication and initialization regression cases (423 expected tests across 17 files). Run the complete Vitest suite locally and in CI before merging.
 
 ## Coverage reporting
 
@@ -127,6 +129,18 @@ The goal is to test meaningful application behaviour rather
 than pursue an arbitrary coverage percentage.
 
 Generated coverage reports are excluded from version control.
+
+### Phase 5.2 coverage baseline
+
+The local V8 report supplied on December 11, 2026 measured the following utility coverage:
+
+| Scope | Statements | Branches | Functions | Lines |
+| --- | ---: | ---: | ---: | ---: |
+| All 11 utilities | 98.97% | 97.09% | 100% | 99.61% |
+| `realtimeSubscription.js` | 96.96% | 91.56% | 100% | 98.78% |
+| Each of the other 10 utilities | 100% | 100% | 100% | 100% |
+
+These figures are a historical baseline, not an enforced threshold or application-wide coverage. Review remaining Realtime branches during Phase 6 rather than adding tests solely to reach 100%.
 
 ## Writing tests
 
@@ -219,3 +233,19 @@ The GitHub Actions `Lint and Unit Tests` job should run `npm run check` and `npm
 Unit tests do not establish that database authorization is correct, that Clerk sessions behave as intended, or that complete application workflows work across devices. Database and end-to-end tests must use isolated development or disposable local environments, never the production database. In particular, future regression tests should cover first-time household initialization, cross-household isolation, Quick Add targeting after switching lists, remaining Realtime recovery edge cases, and browser integration for shared pending operations and synchronization.
 
 See [maintenance](MAINTENANCE.md) for release checks and [database development](DATABASE.md) for environment isolation and migrations.
+
+
+## Manual authentication and household initialization checks
+
+Use development Clerk accounts and disposable households. The unit tests mock session state and database responses; they do not establish that live Clerk tokens, invitations or RLS policies work correctly.
+
+- [ ] Sign in as a user with no active household. Verify household creation and selection are available.
+- [ ] Create a new household through Clerk, finish the invitation step, and verify exactly one default Shopping List appears without repeated manual refreshes. Repeat from Quick Adds if possible.
+- [ ] Join or select an existing household as a member. Verify list and item reads, adding, editing and checking off items work; administrator-only actions remain unavailable.
+- [ ] Test an administrator account and confirm list management, deletion and category preference management still work.
+- [ ] Switch between two authorized households, including while a list read is pending. Verify no stale household rows appear and the new household is correctly targeted. Already submitted requests may finish in their original scope.
+- [ ] Sign out, then sign in as a different test user. Verify private data and Quick Adds do not carry over.
+- [ ] If a server/client household mismatch persists, verify that after eight seconds the loading skeleton offers manual retry, and that matching session state restores the page. No automatic reload should occur.
+- [ ] Verify both `npm run dev` and the compiled application (`npm run build`, then `npm run start`). Remove temporary simulations before committing.
+
+The existing `ensure_default_list` RPC uses a per-household advisory lock. Tests of actual concurrent creation, JWT authorization and isolation are deferred to the database/API integration suite.

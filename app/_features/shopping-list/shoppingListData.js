@@ -48,7 +48,18 @@ export default async function ShoppingListData({ searchParams }) {
 	const token = await getToken();
 
 	if (!token) {
-		return redirectToSignIn();
+		logError(
+			"shoppingList.initialLoad",
+			new Error("Supabase access token is required."),
+		);
+		return (
+			<GroceryPageShell>
+				<PageLoadAlert
+					title="Couldn't connect to your household"
+					message="Your session token is unavailable. Please try again."
+				/>
+			</GroceryPageShell>
+		);
 	}
 
 	try {

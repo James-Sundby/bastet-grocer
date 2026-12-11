@@ -110,3 +110,22 @@ export async function ensureDefaultList(supabase) {
 
 	return mapListRow(data);
 }
+
+// Only initialize from an active client collection, not a server GET or
+// prefetch. The existing RPC serializes first-list creation per household.
+export async function loadHouseholdLists(supabase, orgId, isCurrent) {
+	let lists = await getLists(supabase, orgId);
+	if (!isCurrent()) return lists;
+
+	if (!lists.length) {
+		await ensureDefaultList(supabase);
+		if (!isCurrent()) return lists;
+		lists = await getLists(supabase, orgId);
+	}
+
+	if (!lists.length) {
+		throw new Error("No household shopping lists are available.");
+	}
+
+	return lists;
+}

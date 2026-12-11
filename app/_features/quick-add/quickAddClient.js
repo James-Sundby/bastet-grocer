@@ -1,6 +1,5 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
 import { useState } from "react";
 import { useActiveGroceryList } from "@/app/_hooks/useActiveGroceryList";
 import { useItemCategoryPreferences } from "@/app/_hooks/useItemCategoryPreferences";
@@ -8,6 +7,7 @@ import { useQuickAddPage } from "@/app/_hooks/useQuickAddPage";
 import { useSupabaseClient } from "@/app/_hooks/useSupabaseClient";
 import { getHouseholdPermissions } from "@/app/_utils/householdPermissions";
 import Toast from "@/app/components/atoms/toast";
+import HouseholdSessionGate from "@/app/components/molecules/householdSessionGate";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
 import SyncWarning from "@/app/components/molecules/syncWarning";
 import { GroceryPageSkeleton } from "@/app/components/skeletons/groceryPageSkeleton";
@@ -16,18 +16,17 @@ import DesktopQuickAddView from "../../components/views/desktopQuickAddView";
 import MobileQuickAddView from "../../components/views/mobileQuickAddView";
 
 export default function QuickAddClient(props) {
-	const { isLoaded, orgId, userId, orgRole } = useAuth();
-
-	if (!isLoaded || orgId !== props.orgId || userId !== props.userId) {
-		return <GroceryPageSkeleton />;
-	}
-
 	return (
-		<QuickAddClientContent
-			key={`${orgId}:${userId}`}
-			{...props}
-			orgRole={orgRole}
-		/>
+		<HouseholdSessionGate orgId={props.orgId} userId={props.userId}>
+			{({ session, orgRole }) => (
+				<QuickAddClientContent
+					key={`${props.orgId}:${props.userId}:${session.id}`}
+					{...props}
+					session={session}
+					orgRole={orgRole}
+				/>
+			)}
+		</HouseholdSessionGate>
 	);
 }
 
@@ -35,10 +34,11 @@ function QuickAddClientContent({
 	orgId,
 	userId,
 	orgRole,
+	session,
 	initialLists,
 	initialQuickAdds,
 }) {
-	const supabase = useSupabaseClient();
+	const supabase = useSupabaseClient(session, orgId);
 
 	const permissions = getHouseholdPermissions(orgRole);
 
