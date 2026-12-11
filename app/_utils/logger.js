@@ -78,6 +78,7 @@ const diagnosticMessages = new Set([
 	"User ID is required.",
 	"List ID is required.",
 	"Item ID is required.",
+	"Invalid item completion status.",
 	"Quick add ID is required.",
 	"Quantity change must be -1 or 1.",
 	"No household shopping lists are available.",
@@ -106,6 +107,10 @@ const mutationOperations = new Set([
 ]);
 
 const expectedRejections = new Set([
+	"Item details are required.",
+	"Item name must be text.",
+	"Note must be text.",
+	"List title must be text.",
 	"Item name is required.",
 	"List title is required.",
 	"Category is required.",

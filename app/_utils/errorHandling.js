@@ -1,6 +1,10 @@
 // Only explicitly recognized messages may be shown to users.
 // Supabase errors can be plain objects rather than Error instances.
 const friendlyErrorMessages = new Set([
+	"Item details are required.",
+	"Item name must be text.",
+	"Note must be text.",
+	"List title must be text.",
 	"Item name is required.",
 	"List title is required.",
 	"Category is required.",

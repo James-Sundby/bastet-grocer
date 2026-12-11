@@ -259,3 +259,30 @@ describe("diagnostic severity", () => {
 		},
 	);
 });
+
+describe("validation diagnostics", () => {
+	it.each([
+		["items.add", "Item details are required."],
+		["items.update", "Item name must be text."],
+		["quickAdds.add", "Note must be text."],
+		["lists.rename", "List title must be text."],
+	])("logs validation warnings for %s", (operation, message) => {
+		expect(captureWithLevel(operation, new Error(message))).toEqual({
+			level: "warn",
+			args: [
+				"[Bastet Grocer]",
+				{ operation, error: { type: "Error", message } },
+			],
+		});
+	});
+	it("retains error severity for an invalid internal completion status", () => {
+		const message = "Invalid item completion status.";
+		expect(captureWithLevel("items.updateStatus", new Error(message))).toEqual({
+			level: "error",
+			args: [
+				"[Bastet Grocer]",
+				{ operation: "items.updateStatus", error: { type: "Error", message } },
+			],
+		});
+	});
+});

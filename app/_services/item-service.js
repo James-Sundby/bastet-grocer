@@ -57,6 +57,10 @@ export async function addItem(supabase, orgId, listId, item) {
 	}
 
 	const normalizedItem = normalizeItemFields(item);
+	const completed = item.completed === undefined ? false : item.completed;
+	if (typeof completed !== "boolean") {
+		throw new Error("Invalid item completion status.");
+	}
 
 	const { data, error } = await supabase
 		.rpc("add_or_increment_item", {
@@ -65,7 +69,7 @@ export async function addItem(supabase, orgId, listId, item) {
 			p_quantity: normalizedItem.quantity,
 			p_category: normalizedItem.category,
 			p_note: normalizedItem.note,
-			p_completed: Boolean(item.completed),
+			p_completed: completed,
 		})
 		.single();
 
@@ -104,6 +108,9 @@ export async function removeItem(supabase, itemId) {
 export async function updateItemStatus(supabase, itemId, completed) {
 	if (!itemId) {
 		throw new Error("Item ID is required.");
+	}
+	if (typeof completed !== "boolean") {
+		throw new Error("Invalid item completion status.");
 	}
 
 	const { data, error } = await supabase

@@ -17,7 +17,7 @@ const keywordRules = Object.entries(CATEGORY_KEYWORDS)
 	.sort((first, second) => second.term.length - first.term.length);
 
 export function normalizeItemNameKey(name) {
-	return String(name ?? "")
+	return (typeof name === "string" ? name : "")
 		.trim()
 		.toLowerCase()
 		.replace(/\s+/g, " ");

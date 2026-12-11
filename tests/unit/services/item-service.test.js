@@ -178,3 +178,49 @@ describe("bulk clearing", () => {
 		);
 	});
 });
+
+describe("invalid item mutation inputs", () => {
+	it("rejects a coerced quantity before calling the add RPC", async () => {
+		const { supabase } = createSupabaseMock();
+		await expect(
+			addItem(supabase, "org-1", "list-1", { ...item, quantity: true }),
+		).rejects.toThrow("Quantity must be a whole number between 1 and 99.");
+		expect(supabase.rpc).not.toHaveBeenCalled();
+	});
+	it("rejects a malformed note before updating an item", async () => {
+		const { supabase } = createSupabaseMock();
+		await expect(
+			updateItem(supabase, row.id, { ...item, note: 42 }, row.updated_at),
+		).rejects.toThrow("Note must be text.");
+		expect(supabase.from).not.toHaveBeenCalled();
+	});
+	it("rejects string completion on add rather than coercing it to true", async () => {
+		const { supabase } = createSupabaseMock();
+		await expect(
+			addItem(supabase, "org-1", "list-1", { ...item, completed: "false" }),
+		).rejects.toThrow("Invalid item completion status.");
+		expect(supabase.rpc).not.toHaveBeenCalled();
+	});
+	it("rejects string completion on update", async () => {
+		const { supabase } = createSupabaseMock();
+		await expect(updateItemStatus(supabase, row.id, "false")).rejects.toThrow(
+			"Invalid item completion status.",
+		);
+		expect(supabase.from).not.toHaveBeenCalled();
+	});
+	it.each([true, false])(
+		"preserves explicit boolean completion %s",
+		async (completed) => {
+			const { supabase } = createSupabaseMock({ data: { ...row, completed } });
+			await addItem(supabase, "org-1", "list-1", { ...item, completed });
+			expect(supabase.rpc).toHaveBeenCalledWith("add_or_increment_item", {
+				p_list_id: "list-1",
+				p_name: item.name,
+				p_quantity: item.quantity,
+				p_category: item.category,
+				p_note: item.note,
+				p_completed: completed,
+			});
+		},
+	);
+});

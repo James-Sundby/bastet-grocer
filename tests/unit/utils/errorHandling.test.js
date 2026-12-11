@@ -5,6 +5,10 @@ const fallback = "There was a problem saving your changes.";
 
 describe("getFriendlyErrorMessage", () => {
 	it.each([
+		"Item details are required.",
+		"Item name must be text.",
+		"Note must be text.",
+		"List title must be text.",
 		"Item name is required.",
 		"List title is required.",
 		"Category is required.",

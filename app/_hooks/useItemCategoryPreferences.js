@@ -55,7 +55,8 @@ export function useItemCategoryPreferences({
 			if (
 				!canManageCategoryPreferences ||
 				!orgId ||
-				!name?.trim() ||
+				typeof name !== "string" ||
+				!name.trim() ||
 				!isValidItemCategory(category)
 			)
 				return false;

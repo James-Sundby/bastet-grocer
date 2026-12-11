@@ -15,7 +15,7 @@ export function resolveDraftCategory(
 	isEditing = false,
 ) {
 	const suggestion =
-		!isEditing && draft.name.trim()
+		!isEditing && typeof draft.name === "string" && draft.name.trim()
 			? (suggestCategory?.(draft.name) ?? null)
 			: null;
 	const automaticCategory = suggestion?.category ?? "other";

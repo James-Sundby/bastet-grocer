@@ -120,3 +120,14 @@ describe("getItemCategorySuggestion", () => {
 		expect([...preferences]).toEqual([["milk", "beverages"]]);
 	});
 });
+
+describe("non-text category inputs", () => {
+	it.each([12, true, { name: "Milk" }, { value: ["Milk"] }])(
+		"ignores malformed name %s",
+		(value) => {
+			const name = value?.value ?? value;
+			expect(normalizeItemNameKey(name)).toBe("");
+			expect(getItemCategorySuggestion(name)).toEqual(fallback);
+		},
+	);
+});

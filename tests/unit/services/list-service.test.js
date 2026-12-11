@@ -81,3 +81,20 @@ describe("deleteList", () => {
 		);
 	});
 });
+
+describe("invalid list titles", () => {
+	it("rejects a non-text title before creation", async () => {
+		const { supabase } = createSupabaseMock();
+		await expect(createList(supabase, "org-1", 42)).rejects.toThrow(
+			"List title must be text.",
+		);
+		expect(supabase.from).not.toHaveBeenCalled();
+	});
+	it("rejects an overlong title before renaming", async () => {
+		const { supabase } = createSupabaseMock();
+		await expect(renameList(supabase, row.id, "a".repeat(51))).rejects.toThrow(
+			"List title must be 50 characters or less.",
+		);
+		expect(supabase.from).not.toHaveBeenCalled();
+	});
+});

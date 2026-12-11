@@ -168,3 +168,21 @@ describe("resetSubmittedDraft", () => {
 		expect(resetSubmittedDraft(current, submitted)).toBe(current);
 	});
 });
+
+describe("defensive form validation", () => {
+	it("does not request a category for a non-text name", () => {
+		const suggest = vi.fn();
+		const draft = { ...createItemDraft(), name: 42 };
+		expect(resolveDraftCategory(draft, suggest).category).toBe("other");
+		expect(suggest).not.toHaveBeenCalled();
+		expect(getItemFormValue(draft, "other")).toBeNull();
+	});
+	it.each(["1e1", "0x10", true])("rejects invalid quantity %s", (quantity) => {
+		expect(
+			getItemFormValue(
+				{ ...createItemDraft(), name: "Milk", quantity },
+				"dairy",
+			),
+		).toBeNull();
+	});
+});

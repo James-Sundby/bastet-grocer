@@ -192,3 +192,25 @@ describe("addQuickAddToShoppingList", () => {
 		);
 	});
 });
+
+describe("invalid Quick Add mutation inputs", () => {
+	it("rejects scientific notation before calling the RPC", async () => {
+		const { supabase } = createSupabaseMock();
+		await expect(
+			addQuickAddItem(supabase, { ...item, quantity: "1e1" }),
+		).rejects.toThrow("Quantity must be a whole number between 1 and 99.");
+		expect(supabase.rpc).not.toHaveBeenCalled();
+	});
+	it("rejects an invalid category type before updating", async () => {
+		const { supabase } = createSupabaseMock();
+		await expect(
+			updateQuickAddItem(
+				supabase,
+				row.id,
+				{ ...item, category: false },
+				row.updated_at,
+			),
+		).rejects.toThrow("Invalid category.");
+		expect(supabase.from).not.toHaveBeenCalled();
+	});
+});

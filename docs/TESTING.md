@@ -37,6 +37,7 @@ The root `vitest.config.mjs` configures the Node test environment, the `@` impor
 tests/
 └── unit/
     ├── services/
+    │   ├── item-category-preference-service.test.js
     │   ├── item-service.test.js
     │   ├── list-service.test.js
     │   ├── quick-add-service.test.js
@@ -49,7 +50,10 @@ tests/
         ├── itemSorting.test.js
         ├── itemValidation.test.js
         ├── listSelection.test.js
+        ├── listValidation.test.js
         ├── logger.test.js
+        ├── pendingOperations.test.js
+        ├── realtimeSubscription.test.js
         └── refreshCoordinator.test.js
 ```
 
@@ -65,8 +69,11 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 | `itemCategory.js` | Name normalization, remembered preferences, keyword matching and category fallback |
 | `itemForm.js` | Draft initialization, category resolution, field transformations and preserving input during submission |
 | `itemSorting.js` | Name comparison and category ordering |
-| `itemValidation.js` | Required fields, quantities, categories, normalization and length limits |
+| `itemValidation.js` | Required fields, malformed payloads and field types, strict decimal quantities, categories, normalization and length limits |
+| `listValidation.js` | Required text titles, trimming and length limits |
 | `listSelection.js` | Active list selection, fallback behaviour and URL handling |
+| `pendingOperations.js` | Synchronous reservations, repeated-action protection, independent rows and scopes, collection-wide locks and release after success or failure |
+| `realtimeSubscription.js` | Subscription filters, channel replacement, SDK recovery grace period, retry backoff, offline/hidden-page deferral, failed removal and stale callback protection |
 | `refreshCoordinator.js` | Concurrent reads/writes, invalidation, stale responses, error handling and disposal |
 
 ### Mocked service tests
@@ -75,11 +82,12 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 | --- | --- |
 | `item-service.js` | Duplicate names, missing or unavailable rows, quantity errors, stale edits and successful responses |
 | `quick-add-service.js` | Combined quantity overflow, duplicate names, missing rows, stale edits and successful responses |
-| `list-service.js` | List renaming, unavailable rows and error propagation |
+| `list-service.js` | List title validation before writes, list renaming, unavailable rows and error propagation |
+| `item-category-preference-service.js` | Reject malformed names and invalid categories before contacting Supabase |
 
 The shared `supabaseMock.js` provides mocked Supabase query builders. These tests verify JavaScript service behaviour without network access; they do not verify actual PostgreSQL constraints, RPC semantics or RLS policies.
 
-Test totals change as cases are added; use the runner output as the source of truth. The Phase 5.1 patches add service and diagnostic tests to the original utility suites. Run the complete Vitest suite locally and in CI before merging.
+Test totals change as cases are added; use the runner output as the source of truth. The Phase 5.1 patches add service and diagnostic tests to the original utility suites. Phase 5.2 adds 12 pending-operation and 14 Realtime subscription cases (316 expected tests across 14 suites at the end of Phase 5.2). Phase 5.3 adds 76 validation regression cases (392 expected tests across 16 files). Run the complete Vitest suite locally and in CI before merging.
 
 ## Coverage reporting
 
@@ -150,6 +158,37 @@ Use the development environment for failure simulations. Confirm both `npm run d
 
 A manual retry reloads the current page and resets transient state. Ordinary synchronization errors retain their existing refresh recovery. Route boundaries do not handle all event-handler or layout errors.
 
+## Manual synchronization and concurrency regression checks
+
+Use development credentials and two browser windows with the same authorized household. Keep both windows visible and the receiving window focused where practical to distinguish Realtime delivery from focus-triggered refreshes. Network throttling can help expose pending mutation states. For actual network loss, use an offline profile that affects the relevant connection or disconnect the test device.
+
+- [ ] Repeatedly tap the same mobile Quick Add or click its desktop equivalent while a request is pending; verify only one overlapping write is issued, then confirm a later intentional addition is allowed.
+- [ ] Rapidly toggle the same shopping item or change its quantity; verify overlapping same-item actions are ignored rather than queued.
+- [ ] Update different items in quick succession; verify independent row operations can complete.
+- [ ] Attempt conflicting edit, add and bulk-clear actions while mutations are pending; verify appropriate controls are disabled and no overlapping writes are issued within that collection.
+- [ ] Trigger a rejected mutation (for example, a duplicate name); verify controls are available afterward and the item remains consistent.
+- [ ] Switch lists during a pending action, switch between mobile and desktop widths, and verify Quick Add targets the selected shopping list.
+- [ ] With two visible windows, make changes to shopping lists and grocery items; verify prompt updates in the other window without manual refresh or waiting for the polling interval.
+- [ ] Switch lists and navigate between pages; verify normal cleanup does not produce repeated Realtime errors or updates from obsolete subscriptions.
+- [ ] Hide a tab, change data elsewhere and return; verify the current collection refreshes.
+- [ ] Disconnect and reconnect the network; verify data is refreshed and later mutations from another window arrive promptly.
+- [ ] Repeat the interruption; verify recovery does not produce a rapid stream of warnings or uncontrolled channel creation.
+- [ ] Verify Quick Add and category preference data refresh on focus, visibility changes and their polling interval; they do not currently have dedicated Realtime subscriptions.
+- [ ] Run `npm run verify:fix`, review the diff, and smoke test the built application using `npm run start`.
+
+The pending-operation tracker is scoped to a mounted page hook. It is not a distributed lock across tabs, devices or users. A mutation reservation lasts through its awaited action (including the coordinator refresh for ordinary collection mutations); a Quick Add sent to a shopping list waits for the write without refreshing the unchanged Quick Add collection. A failed refresh may leave data stale. The automated utility tests verify controlled lifecycle behaviour, not actual browser integration, WebSocket delivery or database concurrency. Those remain targets for Phase 6 testing.
+
+## Manual input-validation regression checks
+
+- [ ] Create and edit shopping items and Quick Adds using quantities 1 and 99, including an ordinary typed decimal quantity and the mobile stepper.
+- [ ] Confirm blank, zero, negative, fractional and out-of-range quantities cannot be submitted; scientific-notation strings such as `1e1` should not be accepted by the form.
+- [ ] Confirm normal category suggestions, manual category overrides and remembered preferences continue working.
+- [ ] Confirm whitespace trimming and existing item name, note and list title length limits work as before.
+- [ ] Create and rename a shopping list with ordinary text; verify blank titles remain invalid.
+- [ ] Complete and uncomplete grocery items, and verify new items start unchecked by default.
+
+The service tests also verify malformed input is rejected before a Supabase query or RPC is called. Existing client text limits count UTF-16 code units, consistent with HTML `maxLength`; PostgreSQL `char_length` counts characters, so supplementary Unicode characters can reach the browser limit earlier. This phase retains that conservative client limit and does not change database rules, constraints or authorization. Numeric JavaScript values are validated by their actual integer value; only digit-only decimal strings (with optional surrounding whitespace) are accepted as strings. Leading zeros are permitted. The database remains authoritative for combined quantities and concurrent writes.
+
 ## Troubleshooting
 
 **No test files found:** check that files are named `*.test.js` and located under `tests/unit/` as required by the Vitest configuration.
@@ -177,6 +216,6 @@ The installation was repaired by reinstalling with optional dependencies include
 
 The GitHub Actions `Lint and Unit Tests` job should run `npm run check` and `npm run test:coverage`. Keep the required job name unchanged; Vercel independently checks the application build and preview.
 
-Unit tests do not establish that database authorization is correct, that Clerk sessions behave as intended, or that complete application workflows work across devices. Database and end-to-end tests must use isolated development or disposable local environments, never the production database. In particular, future regression tests should cover first-time household initialization, cross-household isolation, Quick Add targeting after switching lists, and Realtime synchronization.
+Unit tests do not establish that database authorization is correct, that Clerk sessions behave as intended, or that complete application workflows work across devices. Database and end-to-end tests must use isolated development or disposable local environments, never the production database. In particular, future regression tests should cover first-time household initialization, cross-household isolation, Quick Add targeting after switching lists, remaining Realtime recovery edge cases, and browser integration for shared pending operations and synchronization.
 
 See [maintenance](MAINTENANCE.md) for release checks and [database development](DATABASE.md) for environment isolation and migrations.
