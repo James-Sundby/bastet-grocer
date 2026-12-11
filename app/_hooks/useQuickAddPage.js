@@ -10,6 +10,7 @@ import {
 	updateQuickAddItem,
 } from "../_services/quick-add-service";
 import { getFriendlyErrorMessage } from "../_utils/errorHandling";
+import { logError } from "../_utils/logger";
 import { addToast } from "../components/atoms/toast";
 import { useSyncedCollection } from "./useSyncedCollection";
 
@@ -40,6 +41,7 @@ export function useQuickAddPage({
 		refresh,
 	} = useSyncedCollection({
 		supabase,
+		collectionName: "quickAdds",
 		queryKey: userId ?? null,
 		initialKey: initialUserId,
 		initialRows: initialItems,
@@ -75,6 +77,7 @@ export function useQuickAddPage({
 
 			return true;
 		} catch (error) {
+			logError("quickAdds.add", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't save quick add",
@@ -104,6 +107,7 @@ export function useQuickAddPage({
 
 			return true;
 		} catch (error) {
+			logError("quickAdds.remove", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't delete quick add",
@@ -135,6 +139,7 @@ export function useQuickAddPage({
 
 			return true;
 		} catch (error) {
+			logError("quickAdds.changeQuantity", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't update quantity",
@@ -180,6 +185,7 @@ export function useQuickAddPage({
 
 			return true;
 		} catch (error) {
+			logError("quickAdds.sendToList", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't send item",
@@ -229,6 +235,7 @@ export function useQuickAddPage({
 
 			return true;
 		} catch (error) {
+			logError("quickAdds.update", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't update quick add",

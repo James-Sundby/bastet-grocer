@@ -12,6 +12,7 @@ import {
 	updateItemStatus,
 } from "../_services/item-service";
 import { getFriendlyErrorMessage } from "../_utils/errorHandling";
+import { logError } from "../_utils/logger";
 import { addToast } from "../components/atoms/toast";
 import { useSyncedCollection } from "./useSyncedCollection";
 
@@ -45,6 +46,7 @@ export function useShoppingListPage({
 		refresh,
 	} = useSyncedCollection({
 		supabase,
+		collectionName: "items",
 		queryKey: itemQueryKey,
 		initialKey,
 		initialRows: initialItems,
@@ -111,6 +113,7 @@ export function useShoppingListPage({
 
 			return true;
 		} catch (error) {
+			logError("items.add", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't add item",
@@ -142,6 +145,7 @@ export function useShoppingListPage({
 
 			return true;
 		} catch (error) {
+			logError("items.remove", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't delete item",
@@ -164,6 +168,7 @@ export function useShoppingListPage({
 			if (!sync.isCurrent()) return false;
 			return true;
 		} catch (error) {
+			logError("items.updateStatus", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't update item",
@@ -194,6 +199,7 @@ export function useShoppingListPage({
 
 			return true;
 		} catch (error) {
+			logError("items.changeQuantity", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't update quantity",
@@ -238,6 +244,7 @@ export function useShoppingListPage({
 
 			return true;
 		} catch (error) {
+			logError("items.update", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't update item",
@@ -272,6 +279,7 @@ export function useShoppingListPage({
 
 			return true;
 		} catch (error) {
+			logError("items.clear", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't clear list",
@@ -317,6 +325,7 @@ export function useShoppingListPage({
 
 			return true;
 		} catch (error) {
+			logError("items.clearCompleted", error);
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't clear checked items",

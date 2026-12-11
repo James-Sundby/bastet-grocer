@@ -1,9 +1,10 @@
 import { auth } from "@clerk/nextjs/server";
-
+import { connection } from "next/server";
 import { createServerSupabaseClient } from "@/app/_lib/supabaseServer";
 import { getShoppingList } from "@/app/_services/item-service";
 import { getLists } from "@/app/_services/list-service";
 import { resolveActiveList } from "@/app/_utils/listSelection";
+import { logError } from "@/app/_utils/logger";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
 import GroceryPageShell from "@/app/components/templates/groceryPageShell";
 import HouseholdRequired from "@/app/components/views/householdSetup.js";
@@ -19,6 +20,7 @@ function getRequestedListId(value) {
 }
 
 export default async function ShoppingListData({ searchParams }) {
+	await connection();
 	const { isAuthenticated, orgId, userId, getToken, redirectToSignIn } =
 		await auth();
 
@@ -68,12 +70,8 @@ export default async function ShoppingListData({ searchParams }) {
 			/>
 		);
 	} catch (error) {
-		if (process.env.NODE_ENV === "development") {
-			console.error("[ShoppingListData] Failed to load", {
-				code: error?.code,
-				message: error?.message,
-			});
-		}
+		logError("shoppingList.initialLoad", error);
+
 		return (
 			<GroceryPageShell>
 				<PageLoadAlert

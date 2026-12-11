@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { logError } from "../_utils/logger";
 import { createRefreshCoordinator } from "../_utils/refreshCoordinator";
 
 let subscriptionSequence = 0;
 
 export function useSyncedCollection({
 	supabase,
+	collectionName,
 	queryKey,
 	initialKey = null,
 	initialRows = null,
@@ -46,13 +48,7 @@ export function useSyncedCollection({
 				});
 			},
 			onError: (error) => {
-				if (process.env.NODE_ENV === "development") {
-					console.error("[useSyncedCollection] Failed to load", {
-						table: realtimeTable,
-						code: error?.code,
-						message: error?.message,
-					});
-				}
+				logError(`${collectionName}.load`, error);
 				setState((current) => {
 					if (current.queryKey === queryKey && current.status === "success") {
 						return { ...current, syncError: true };
@@ -93,8 +89,21 @@ export function useSyncedCollection({
 					{ ...filter, event: "*" },
 					coordinator.invalidate,
 				)
-				.subscribe((status) => {
-					if (status === "SUBSCRIBED") coordinator.invalidate();
+				.subscribe((status, error) => {
+					if (!coordinator.isCurrent()) return;
+
+					if (status === "SUBSCRIBED") {
+						coordinator.invalidate();
+					} else if (
+						status === "CHANNEL_ERROR" ||
+						status === "TIMED_OUT" ||
+						status === "CLOSED"
+					) {
+						logError(`${collectionName}.realtime`, {
+							code: status,
+							cause: error,
+						});
+					}
 				});
 		}
 
@@ -123,6 +132,7 @@ export function useSyncedCollection({
 		};
 	}, [
 		supabase,
+		collectionName,
 		queryKey,
 		loadRows,
 		loadErrorMessage,

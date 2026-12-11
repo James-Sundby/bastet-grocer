@@ -11,6 +11,7 @@ import {
 } from "../_services/list-service";
 import { getFriendlyErrorMessage } from "../_utils/errorHandling";
 import { buildListUrl, resolveActiveList } from "../_utils/listSelection";
+import { logError } from "../_utils/logger";
 import { addToast } from "../components/atoms/toast";
 import { useSyncedCollection } from "./useSyncedCollection";
 
@@ -56,6 +57,7 @@ export function useActiveGroceryList({
 
 	const collection = useSyncedCollection({
 		supabase,
+		collectionName: "lists",
 		queryKey: orgId ?? null,
 		initialKey: orgId,
 		initialRows: initialLists?.length ? initialLists : null,
@@ -203,6 +205,7 @@ export function useActiveGroceryList({
 
 			return newList;
 		} catch (error) {
+			logError("lists.create", error);
 			if (!sync.isCurrent()) return null;
 
 			notify({
@@ -238,6 +241,7 @@ export function useActiveGroceryList({
 
 			return renamedList;
 		} catch (error) {
+			logError("lists.rename", error);
 			if (!sync.isCurrent()) return null;
 
 			notify({
@@ -287,6 +291,7 @@ export function useActiveGroceryList({
 
 			return deletedId;
 		} catch (error) {
+			logError("lists.delete", error);
 			if (!sync.isCurrent()) return null;
 
 			notify({
