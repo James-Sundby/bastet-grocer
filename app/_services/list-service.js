@@ -1,20 +1,6 @@
-import { LIST_LIMITS } from "@/app/constants/limits";
+import { normalizeListTitle } from "../_utils/listValidation";
 
 const LIST_COLUMNS = "id, title, created_at, updated_at";
-
-function normalizeListTitle(title) {
-	const cleanTitle = title?.trim();
-
-	if (!cleanTitle) {
-		throw new Error("List title is required.");
-	}
-
-	if (cleanTitle.length > LIST_LIMITS.titleMaxLength) {
-		throw new Error("List title must be 50 characters or less.");
-	}
-
-	return cleanTitle;
-}
 
 function mapListRow(row) {
 	return {
@@ -80,10 +66,16 @@ export async function renameList(supabase, listId, title) {
 		})
 		.eq("id", listId)
 		.select(LIST_COLUMNS)
-		.single();
+		.maybeSingle();
 
 	if (error) {
 		throw error;
+	}
+
+	if (!data) {
+		throw new Error(
+			"This shopping list is no longer available or cannot be renamed. Refresh your lists and try again.",
+		);
 	}
 
 	return mapListRow(data);

@@ -1,9 +1,11 @@
 import { auth } from "@clerk/nextjs/server";
+import { connection } from "next/server";
 
 import { createServerSupabaseClient } from "@/app/_lib/supabaseServer";
 import { getShoppingList } from "@/app/_services/item-service";
 import { getLists } from "@/app/_services/list-service";
 import { resolveActiveList } from "@/app/_utils/listSelection";
+import { logError } from "@/app/_utils/logger";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
 import GroceryPageShell from "@/app/components/templates/groceryPageShell";
 import HouseholdRequired from "@/app/components/views/householdSetup.js";
@@ -19,6 +21,9 @@ function getRequestedListId(value) {
 }
 
 export default async function ShoppingListData({ searchParams }) {
+	// Authenticated database queries must run at request time.
+	await connection();
+
 	const { isAuthenticated, orgId, userId, getToken, redirectToSignIn } =
 		await auth();
 
@@ -46,9 +51,11 @@ export default async function ShoppingListData({ searchParams }) {
 		return redirectToSignIn();
 	}
 
-	const supabase = createServerSupabaseClient(token);
-
 	try {
+		// Temporary local troubleshooting only.
+		// throw new Error("Simulated page loading failure.");
+
+		const supabase = createServerSupabaseClient(token);
 		const lists = await getLists(supabase, orgId);
 
 		const activeList = resolveActiveList(lists, requestedListId);
@@ -68,17 +75,12 @@ export default async function ShoppingListData({ searchParams }) {
 			/>
 		);
 	} catch (error) {
-		if (process.env.NODE_ENV === "development") {
-			console.error("[ShoppingListData] Failed to load", {
-				code: error?.code,
-				message: error?.message,
-			});
-		}
+		logError("shoppingList.initialLoad", error);
 		return (
 			<GroceryPageShell>
 				<PageLoadAlert
 					title="Couldn't load your shopping list"
-					message="Refresh the page and try again."
+					message="We couldn't load your data. Please try again."
 				/>
 			</GroceryPageShell>
 		);

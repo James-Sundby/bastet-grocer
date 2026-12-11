@@ -51,6 +51,7 @@ export default function ItemTable({
 	title,
 	description,
 	items,
+	pendingOperationFor,
 	selectedItemId,
 	onSelectItem,
 	onChangeQuantity,
@@ -237,6 +238,7 @@ export default function ItemTable({
 						<tbody className="[&>tr:last-child>td]:border-b [&>tr:last-child>td]:border-base-300">
 							{sortedItems.map((item) => {
 								const isSelected = item.id === selectedItemId;
+								const isPending = Boolean(pendingOperationFor?.(item.id));
 
 								const isChecked = statusColumn
 									? statusColumn.getChecked(item)
@@ -245,6 +247,7 @@ export default function ItemTable({
 								return (
 									<tr
 										key={item.id}
+										aria-busy={isPending}
 										className={isChecked ? "text-base-content/50" : ""}
 									>
 										{statusColumn && (
@@ -253,6 +256,7 @@ export default function ItemTable({
 													type="checkbox"
 													className="checkbox checkbox-primary checkbox-sm"
 													checked={isChecked}
+													disabled={isPending}
 													onChange={(event) =>
 														statusColumn.onChange(item.id, event.target.checked)
 													}
@@ -269,6 +273,7 @@ export default function ItemTable({
 												type="button"
 												className="block w-full min-w-0 wrap-break-word text-left"
 												onClick={() => onSelectItem(item.id)}
+												disabled={isPending}
 											>
 												<span
 													className={`block wrap-break-word font-semibold ${
@@ -294,6 +299,7 @@ export default function ItemTable({
 											<div className="flex justify-center">
 												<QuantityStepper
 													quantity={item.quantity}
+													disabled={isPending}
 													size="sm"
 													label={`${item.name} quantity`}
 													onDecrease={() => onChangeQuantity(item, -1)}
@@ -315,6 +321,7 @@ export default function ItemTable({
 													isSelected ? "btn-neutral" : "btn-soft btn-neutral"
 												}`}
 												onClick={() => onSelectItem(item.id)}
+												disabled={isPending}
 												aria-label={
 													isSelected
 														? `Close editor for ${item.name}`

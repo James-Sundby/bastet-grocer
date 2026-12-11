@@ -14,7 +14,10 @@ function mapQuickAddRow(row) {
 
 function throwFriendlyDuplicateError(error) {
 	if (error?.code === "23505") {
-		throw new Error("That item is already in your quick adds.");
+		throw new Error(
+			"An item with that name is already in your Quick Adds. Choose a different name or update the existing item.",
+			{ cause: error },
+		);
 	}
 
 	throw error;
@@ -52,6 +55,18 @@ export async function addQuickAddItem(supabase, item) {
 		.single();
 
 	if (error) {
+		// The submitted quantity was validated above; this RPC error now
+		// indicates that incrementing an existing Quick Add would overflow.
+		if (
+			error.code === "P0001" &&
+			error.message === "Quantity must stay between 1 and 99."
+		) {
+			throw new Error(
+				"This item is already in your Quick Adds. Adding this quantity would exceed the maximum of 99.",
+				{ cause: error },
+			);
+		}
+
 		throwFriendlyDuplicateError(error);
 	}
 
@@ -71,10 +86,16 @@ export async function removeQuickAddItem(supabase, itemId) {
 		.delete()
 		.eq("id", itemId)
 		.select("id")
-		.single();
+		.maybeSingle();
 
 	if (error) {
 		throw error;
+	}
+
+	if (!data) {
+		throw new Error(
+			"This Quick Add is no longer available or cannot be removed. Refresh your Quick Adds and try again.",
+		);
 	}
 
 	return data.id;
@@ -97,6 +118,17 @@ export async function changeQuickAddQuantity(supabase, itemId, delta) {
 		.single();
 
 	if (error) {
+		if (
+			error.code === "P0001" &&
+			error.message ===
+				"Quick add not found or quantity must stay between 1 and 99."
+		) {
+			throw new Error(
+				"The Quick Add may be unavailable or the new quantity would be outside 1–99. Refresh your Quick Adds and try again.",
+				{ cause: error },
+			);
+		}
+
 		throw error;
 	}
 
@@ -115,7 +147,7 @@ export async function updateQuickAddItem(
 
 	if (!expectedUpdatedAt) {
 		throw new Error(
-			"This item is out of date. Refresh the list and try again.",
+			"This Quick Add is out of date. Refresh your Quick Adds and reopen the editor.",
 		);
 	}
 
@@ -141,7 +173,7 @@ export async function updateQuickAddItem(
 
 	if (!data) {
 		throw new Error(
-			"Someone else changed or removed this item. Refresh the list and reopen the editor.",
+			"This Quick Add may have changed or become unavailable. Refresh your Quick Adds and reopen the editor.",
 		);
 	}
 

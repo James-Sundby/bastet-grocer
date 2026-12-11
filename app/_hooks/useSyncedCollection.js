@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { logError } from "../_utils/logger";
+import { createRealtimeSubscription } from "../_utils/realtimeSubscription";
 import { createRefreshCoordinator } from "../_utils/refreshCoordinator";
-
-let subscriptionSequence = 0;
 
 export function useSyncedCollection({
 	supabase,
+	collectionName,
 	queryKey,
 	initialKey = null,
 	initialRows = null,
@@ -46,13 +47,7 @@ export function useSyncedCollection({
 				});
 			},
 			onError: (error) => {
-				if (process.env.NODE_ENV === "development") {
-					console.error("[useSyncedCollection] Failed to load", {
-						table: realtimeTable,
-						code: error?.code,
-						message: error?.message,
-					});
-				}
+				logError(`${collectionName}.load`, error);
 				setState((current) => {
 					if (current.queryKey === queryKey && current.status === "success") {
 						return { ...current, syncError: true };
@@ -72,31 +67,32 @@ export function useSyncedCollection({
 		const session = { queryKey, supabase, coordinator };
 		sessionRef.current = session;
 
+		const canConnect = () =>
+			document.visibilityState === "visible" && navigator.onLine !== false;
+
+		const subscription = realtimeTable
+			? createRealtimeSubscription({
+					supabase,
+					topic: `bastet:${realtimeTable}:${queryKey}`,
+					filter: {
+						schema: "public",
+						table: realtimeTable,
+						event: "*",
+						...(realtimeFilter ? { filter: realtimeFilter } : {}),
+					},
+					invalidate: coordinator.invalidate,
+					onError: (error) => logError(`${collectionName}.realtime`, error),
+					canConnect,
+				})
+			: null;
+
 		const refreshIfVisible = () => {
-			if (document.visibilityState === "visible") coordinator.invalidate();
+			if (!canConnect()) return;
+			subscription?.resume();
+			coordinator.invalidate();
 		};
 
-		let channel;
-		if (realtimeTable) {
-			const filter = {
-				schema: "public",
-				table: realtimeTable,
-				...(realtimeFilter ? { filter: realtimeFilter } : {}),
-			};
-
-			channel = supabase
-				.channel(
-					`bastet:${realtimeTable}:${queryKey}:${++subscriptionSequence}`,
-				)
-				.on(
-					"postgres_changes",
-					{ ...filter, event: "*" },
-					coordinator.invalidate,
-				)
-				.subscribe((status) => {
-					if (status === "SUBSCRIBED") coordinator.invalidate();
-				});
-		}
+		subscription?.resume();
 
 		coordinator.invalidate();
 
@@ -107,7 +103,10 @@ export function useSyncedCollection({
 		const timer =
 			pollInterval > 0
 				? window.setInterval(() => {
-						if (document.visibilityState === "visible") coordinator.poll();
+						if (canConnect()) {
+							subscription?.resume();
+							coordinator.poll();
+						}
 					}, pollInterval)
 				: null;
 
@@ -119,10 +118,11 @@ export function useSyncedCollection({
 			window.removeEventListener("online", refreshIfVisible);
 			window.removeEventListener("pageshow", refreshIfVisible);
 			window.removeEventListener("focus", refreshIfVisible);
-			if (channel) void supabase.removeChannel(channel);
+			subscription?.dispose();
 		};
 	}, [
 		supabase,
+		collectionName,
 		queryKey,
 		loadRows,
 		loadErrorMessage,

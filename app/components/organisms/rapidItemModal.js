@@ -7,6 +7,7 @@ import RapidItemForm from "../molecules/rapidItemForm";
 
 export default function RapidItemModal({
 	onAddItem,
+	disabled = false,
 	isQuickAdd = false,
 	suggestCategory,
 	rememberCategoryPreference,
@@ -29,6 +30,7 @@ export default function RapidItemModal({
 			<button
 				type="button"
 				onClick={openModal}
+				disabled={disabled}
 				className="btn btn-lg btn-primary w-full"
 			>
 				{isQuickAdd ? "Create Quick Add" : "Add Items"}
@@ -66,6 +68,7 @@ export default function RapidItemModal({
 						<RapidItemForm
 							isQuickAdd={isQuickAdd}
 							onAddItem={onAddItem}
+							disabled={disabled}
 							suggestCategory={suggestCategory}
 							rememberCategoryPreference={rememberCategoryPreference}
 						/>

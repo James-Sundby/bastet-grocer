@@ -1,4 +1,8 @@
-export default function DeleteAllButton({ onDeleteAll, compact = false }) {
+export default function DeleteAllButton({
+	onDeleteAll,
+	compact = false,
+	disabled = false,
+}) {
 	return (
 		<button
 			type="button"
@@ -6,6 +10,7 @@ export default function DeleteAllButton({ onDeleteAll, compact = false }) {
 				compact ? "btn-sm min-h-8" : "min-h-12 w-full"
 			}`}
 			onClick={onDeleteAll}
+			disabled={disabled}
 		>
 			Delete All
 		</button>

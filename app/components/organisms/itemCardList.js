@@ -9,6 +9,7 @@ import ItemCard from "../molecules/itemCard.js";
 
 export default function ItemCardList({
 	items,
+	pendingOperationFor,
 	onDelete,
 	onStatusChange,
 	onAdd,
@@ -78,6 +79,7 @@ export default function ItemCardList({
 							{...item}
 							note={item.note ?? ""}
 							variant={variant}
+							pendingOperation={pendingOperationFor?.(item.id)}
 							onDelete={onDelete}
 							onStatusChange={onStatusChange}
 							onAdd={onAdd}

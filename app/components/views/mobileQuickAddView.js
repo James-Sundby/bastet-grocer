@@ -18,6 +18,7 @@ export default function MobileQuickAddView({
 
 			<MobileAddItemModal
 				onAddItem={quickAdds.handleAddItem}
+				disabled={quickAdds.hasPendingOperations}
 				isQuickAdd
 				suggestCategory={suggestCategory}
 				rememberCategoryPreference={rememberCategoryPreference}
@@ -26,6 +27,7 @@ export default function MobileQuickAddView({
 
 			<ItemList
 				items={quickAdds.items}
+				pendingOperationFor={quickAdds.pendingOperationFor}
 				variant="quick-add"
 				onDelete={quickAdds.handleRemoveItem}
 				onAdd={activeListId ? quickAdds.handleAddToShoppingList : undefined}

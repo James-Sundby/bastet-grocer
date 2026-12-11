@@ -23,6 +23,7 @@ export default function ItemCard({
 	onDecrement,
 	onUpdate,
 	variant = "list",
+	pendingOperation = null,
 }) {
 	const editableItem = { name, quantity, category, note };
 	const item = { id, ...editableItem };
@@ -33,6 +34,9 @@ export default function ItemCard({
 	const [isSaving, setIsSaving] = useState(false);
 	const [draftItem, setDraftItem] = useState(editableItem);
 	const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(null);
+
+	const isBusy = isSaving || Boolean(pendingOperation);
+	const isAdding = pendingOperation === "send";
 
 	const isList = variant === "list";
 	const isQuickAdd = variant === "quick-add";
@@ -106,7 +110,7 @@ export default function ItemCard({
 		event.preventDefault();
 		event.stopPropagation();
 
-		if (isSaving || !onUpdate) return;
+		if (isBusy || !onUpdate) return;
 		const value = getItemFormValue(draftItem, draftItem.category);
 		if (!value) return;
 
@@ -130,6 +134,8 @@ export default function ItemCard({
 					type="button"
 					onClick={handleCardClick}
 					aria-pressed={completed}
+					disabled={isBusy}
+					aria-busy={isBusy}
 					aria-label={`${name}, quantity ${quantity}`}
 					className={`card card-sm w-full cursor-pointer border border-base-300 bg-base-100 text-left shadow-sm transition active:bg-base-200 ${completed ? "opacity-60" : ""}`}
 				>
@@ -174,6 +180,7 @@ export default function ItemCard({
 										type="checkbox"
 										className="checkbox checkbox-primary checkbox-xl shrink-0"
 										checked={completed}
+										disabled={isBusy}
 										onChange={handleCheckboxChange}
 										aria-label={`${name}, in cart`}
 										title={
@@ -218,9 +225,10 @@ export default function ItemCard({
 									title={`Add ${name} to ${targetListTitle ?? "shopping list"}`}
 									className="btn btn-soft btn-primary min-w-16 shrink-0"
 									onClick={handleAdd}
-									disabled={!onAdd || isSaving}
+									disabled={!onAdd || isBusy}
+									aria-busy={isAdding}
 								>
-									Add
+									{isAdding ? "Adding..." : "Add"}
 								</button>
 							)}
 							<button
@@ -238,7 +246,7 @@ export default function ItemCard({
 										: `Open ${name} options`
 								}
 								onClick={handleToggleActions}
-								disabled={isSaving}
+								disabled={isBusy}
 								className={`btn btn-square shrink-0 ${isActionsOpen ? "btn-neutral" : "btn-soft btn-neutral"}`}
 							>
 								{isActionsOpen ? (
@@ -260,6 +268,7 @@ export default function ItemCard({
 							<ItemEditForm
 								draftItem={draftItem}
 								isSaving={isSaving}
+								disabled={isBusy}
 								onChange={updateDraft}
 								onCancel={closeActions}
 								onSubmit={handleSubmitEdit}
@@ -273,6 +282,7 @@ export default function ItemCard({
 										title={`Edit ${name}`}
 										className="btn btn-soft btn-neutral btn-square shrink-0"
 										onClick={startEditMode}
+										disabled={isBusy}
 									>
 										<EditIcon size="size-4" />
 									</button>
@@ -282,6 +292,7 @@ export default function ItemCard({
 									<div className="w-32 shrink-0">
 										<QuantityStepper
 											quantity={quantity}
+											disabled={isBusy}
 											label={`Quantity of ${name}`}
 											onDecrease={onDecrement ? handleDecrement : undefined}
 											onIncrease={onIncrement ? handleIncrement : undefined}
@@ -296,6 +307,7 @@ export default function ItemCard({
 										title={`Delete ${name}`}
 										className="btn btn-error btn-outline btn-square ml-auto shrink-0"
 										onClick={handleDelete}
+										disabled={isBusy}
 									>
 										<TrashIcon size="size-4" />
 									</button>
@@ -309,7 +321,14 @@ export default function ItemCard({
 	);
 }
 
-function ItemEditForm({ draftItem, isSaving, onChange, onCancel, onSubmit }) {
+function ItemEditForm({
+	draftItem,
+	isSaving,
+	disabled,
+	onChange,
+	onCancel,
+	onSubmit,
+}) {
 	return (
 		<form className="flex flex-col gap-3" onSubmit={onSubmit}>
 			<ItemFields
@@ -317,7 +336,7 @@ function ItemEditForm({ draftItem, isSaving, onChange, onCancel, onSubmit }) {
 				onChange={(field, value) =>
 					onChange(field === "categoryOverride" ? "category" : field, value)
 				}
-				disabled={isSaving}
+				disabled={disabled}
 				quantityStepper
 			/>
 
@@ -326,7 +345,7 @@ function ItemEditForm({ draftItem, isSaving, onChange, onCancel, onSubmit }) {
 					type="button"
 					className="btn btn-outline btn-neutral w-full"
 					onClick={onCancel}
-					disabled={isSaving}
+					disabled={disabled}
 				>
 					Cancel
 				</button>
@@ -335,7 +354,7 @@ function ItemEditForm({ draftItem, isSaving, onChange, onCancel, onSubmit }) {
 					type="submit"
 					className="btn btn-primary w-full"
 					disabled={
-						isSaving || !getItemFormValue(draftItem, draftItem.category)
+						disabled || !getItemFormValue(draftItem, draftItem.category)
 					}
 				>
 					{isSaving ? "Saving..." : "Save"}

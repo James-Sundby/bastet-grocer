@@ -124,10 +124,7 @@ export default function ItemFields({
 							step="1"
 							required
 							value={draft.quantity}
-							onChange={(event) => {
-								const value = event.target.valueAsNumber;
-								onChange("quantity", Number.isNaN(value) ? "" : value);
-							}}
+							onChange={(event) => onChange("quantity", event.target.value)}
 							className="input w-full min-w-0 text-base tabular-nums"
 							disabled={disabled}
 						/>

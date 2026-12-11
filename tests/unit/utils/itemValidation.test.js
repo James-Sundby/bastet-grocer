@@ -185,3 +185,68 @@ describe("normalizeItemFields", () => {
 		});
 	});
 });
+
+describe("defensive item validation", () => {
+	it.each([null, undefined, false, 1, "Milk", { value: [] }])(
+		"rejects invalid item payload %s",
+		(value) => {
+			const input = value?.value ?? value;
+			expect(() => normalizeItemFields(input)).toThrow(
+				"Item details are required.",
+			);
+		},
+	);
+
+	it.each([" 5 ", "01", "99"])(
+		"accepts decimal digit string %s",
+		(quantity) => {
+			expect(normalizeItemFields(createItem({ quantity })).quantity).toBe(
+				Number(quantity),
+			);
+		},
+	);
+
+	it.each([
+		true,
+		false,
+		"0x10",
+		"0b10",
+		"0o10",
+		"1e1",
+		"1.0",
+		"+1",
+		"1 2",
+		"  ",
+		{ value: [1] },
+		{ value: [] },
+		{ value: { valueOf: () => 2 } },
+		2n,
+		Symbol("quantity"),
+	])("rejects coerced quantity %s", (value) => {
+		const quantity = value?.value ?? value;
+		expect(() => normalizeItemFields(createItem({ quantity }))).toThrow(
+			"Quantity must be a whole number between 1 and 99.",
+		);
+	});
+
+	it.each([
+		["name", 12, "Item name must be text."],
+		["name", ["Milk"], "Item name must be text."],
+		["note", false, "Note must be text."],
+		["note", { text: "2%" }, "Note must be text."],
+		["category", 12, "Invalid category."],
+		["category", ["dairy"], "Invalid category."],
+	])("rejects non-text %s", (field, value, message) => {
+		expect(() => normalizeItemFields(createItem({ [field]: value }))).toThrow(
+			message,
+		);
+	});
+
+	it("retains browser UTF-16 text limits", () => {
+		const name = "🍎".repeat(25);
+		expect(normalizeItemFields(createItem({ name })).name).toBe(name);
+		expect(() => normalizeItemFields(createItem({ name: `${name}a` }))).toThrow(
+			"Item name must be 50 characters or less.",
+		);
+	});
+});

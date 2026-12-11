@@ -7,6 +7,7 @@ import {
 	resetSubmittedDraft,
 	resolveDraftCategory,
 } from "@/app/_utils/itemForm";
+import { logError } from "@/app/_utils/logger";
 import { ITEM_LIMITS } from "@/app/constants/limits";
 
 export function useItemForm({
@@ -66,14 +67,14 @@ export function useItemForm({
 							}),
 						)
 						.catch((error) => {
-							console.error("Unable to remember category preference", error);
+							logError("itemForm.rememberCategory", error);
 						});
 				}
 			}
 
 			return true;
 		} catch (error) {
-			console.error("Unable to save item", error);
+			logError("itemForm.submit", error);
 			return false;
 		} finally {
 			submittingRef.current = false;

@@ -9,6 +9,7 @@ import {
 	getItemCategorySuggestion,
 	isValidItemCategory,
 } from "@/app/_utils/itemCategory";
+import { logError } from "@/app/_utils/logger";
 import { useSyncedCollection } from "./useSyncedCollection";
 
 export function useItemCategoryPreferences({
@@ -26,6 +27,7 @@ export function useItemCategoryPreferences({
 		getSession,
 	} = useSyncedCollection({
 		supabase,
+		collectionName: "categoryPreferences",
 		queryKey: orgId ?? null,
 		loadRows,
 		loadErrorMessage: "Couldn't load household category preferences.",
@@ -53,7 +55,8 @@ export function useItemCategoryPreferences({
 			if (
 				!canManageCategoryPreferences ||
 				!orgId ||
-				!name?.trim() ||
+				typeof name !== "string" ||
+				!name.trim() ||
 				!isValidItemCategory(category)
 			)
 				return false;
@@ -70,7 +73,8 @@ export function useItemCategoryPreferences({
 					upsertItemCategoryPreference(supabase, orgId, name, category),
 				);
 				return sync.isCurrent();
-			} catch {
+			} catch (error) {
+				logError("categoryPreferences.upsert", error);
 				return false;
 			}
 		},

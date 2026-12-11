@@ -1,8 +1,10 @@
 import { auth } from "@clerk/nextjs/server";
+import { connection } from "next/server";
 
 import { createServerSupabaseClient } from "@/app/_lib/supabaseServer";
 import { getLists } from "@/app/_services/list-service";
 import { getQuickAddItems } from "@/app/_services/quick-add-service";
+import { logError } from "@/app/_utils/logger";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
 import GroceryPageShell from "@/app/components/templates/groceryPageShell";
 import HouseholdRequired from "@/app/components/views/householdSetup";
@@ -10,6 +12,9 @@ import HouseholdRequired from "@/app/components/views/householdSetup";
 import QuickAddClient from "./quickAddClient";
 
 export default async function QuickAddData() {
+	// Authenticated database queries must run at request time.
+	await connection();
+
 	const { isAuthenticated, orgId, userId, getToken, redirectToSignIn } =
 		await auth();
 
@@ -33,9 +38,11 @@ export default async function QuickAddData() {
 		return redirectToSignIn();
 	}
 
-	const supabase = createServerSupabaseClient(token);
-
 	try {
+		// // Temporary local troubleshooting only.
+		// throw new Error("Simulated page loading failure.");
+
+		const supabase = createServerSupabaseClient(token);
 		const [lists, quickAdds] = await Promise.all([
 			getLists(supabase, orgId),
 			getQuickAddItems(supabase, userId),
@@ -50,12 +57,13 @@ export default async function QuickAddData() {
 				initialQuickAdds={quickAdds}
 			/>
 		);
-	} catch {
+	} catch (error) {
+		logError("quickAdd.initialLoad", error);
 		return (
 			<GroceryPageShell>
 				<PageLoadAlert
 					title="Couldn't load your quick adds"
-					message="Refresh the page and try again."
+					message="We couldn't load your data. Please try again."
 				/>
 			</GroceryPageShell>
 		);
