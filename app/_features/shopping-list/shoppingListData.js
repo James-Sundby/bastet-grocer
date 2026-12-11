@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { connection } from "next/server";
+
 import { createServerSupabaseClient } from "@/app/_lib/supabaseServer";
 import { getShoppingList } from "@/app/_services/item-service";
 import { getLists } from "@/app/_services/list-service";
@@ -20,7 +21,9 @@ function getRequestedListId(value) {
 }
 
 export default async function ShoppingListData({ searchParams }) {
+	// Authenticated database queries must run at request time.
 	await connection();
+
 	const { isAuthenticated, orgId, userId, getToken, redirectToSignIn } =
 		await auth();
 
@@ -48,9 +51,11 @@ export default async function ShoppingListData({ searchParams }) {
 		return redirectToSignIn();
 	}
 
-	const supabase = createServerSupabaseClient(token);
-
 	try {
+		// Temporary local troubleshooting only.
+		// throw new Error("Simulated page loading failure.");
+
+		const supabase = createServerSupabaseClient(token);
 		const lists = await getLists(supabase, orgId);
 
 		const activeList = resolveActiveList(lists, requestedListId);
@@ -71,12 +76,11 @@ export default async function ShoppingListData({ searchParams }) {
 		);
 	} catch (error) {
 		logError("shoppingList.initialLoad", error);
-
 		return (
 			<GroceryPageShell>
 				<PageLoadAlert
 					title="Couldn't load your shopping list"
-					message="Refresh the page and try again."
+					message="We couldn't load your data. Please try again."
 				/>
 			</GroceryPageShell>
 		);

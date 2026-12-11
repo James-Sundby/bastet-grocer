@@ -1,15 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 import { logError } from "@/app/_utils/logger";
 
-function capture(operation, error) {
-	const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+function captureWithLevel(operation, error) {
+	const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+	const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
 	try {
 		logError(operation, error);
-		expect(spy).toHaveBeenCalledTimes(1);
-		return spy.mock.calls[0];
+		expect(errors.mock.calls.length + warnings.mock.calls.length).toBe(1);
+		return errors.mock.calls.length
+			? { level: "error", args: errors.mock.calls[0] }
+			: { level: "warn", args: warnings.mock.calls[0] };
 	} finally {
-		spy.mockRestore();
+		errors.mockRestore();
+		warnings.mockRestore();
 	}
+}
+
+function capture(operation, error) {
+	return captureWithLevel(operation, error).args;
 }
 
 describe("logError", () => {
@@ -63,7 +71,9 @@ describe("logError", () => {
 	});
 
 	it("keeps an exact internal diagnostic message out of raw payload logging", () => {
-		expect(capture("lists.load", new Error("Organization ID is required."))[1]).toEqual({
+		expect(
+			capture("lists.load", new Error("Organization ID is required."))[1],
+		).toEqual({
 			operation: "lists.load",
 			error: { type: "Error", message: "Organization ID is required." },
 		});
@@ -84,13 +94,20 @@ describe("logError", () => {
 	});
 
 	it("does not log an unrecognized operation label", () => {
-		expect(capture("items.load.org_example", new TypeError("private URL"))[1]).toEqual({
+		expect(
+			capture("items.load.org_example", new TypeError("private URL"))[1],
+		).toEqual({
 			operation: "unknown",
 			error: { type: "TypeError" },
 		});
 	});
 
-	it.each(["lists.load", "items.load", "quickAdds.load", "categoryPreferences.load"])(
+	it.each([
+		"lists.load",
+		"items.load",
+		"quickAdds.load",
+		"categoryPreferences.load",
+	])(
 		"retains the collection label %s without using a query key",
 		(operation) => {
 			expect(capture(operation, null)[1]).toEqual({
@@ -103,7 +120,12 @@ describe("logError", () => {
 	it.each(["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"])(
 		"retains a recognized realtime status: %s",
 		(code) => {
-			expect(capture("items.realtime", { code, cause: new Error("private channel") })[1]).toEqual({
+			expect(
+				capture("items.realtime", {
+					code,
+					cause: new Error("private channel"),
+				})[1],
+			).toEqual({
 				operation: "items.realtime",
 				error: { type: "UnknownError", code, cause: { type: "Error" } },
 			});
@@ -128,7 +150,10 @@ describe("logError", () => {
 		});
 		expect(capture("items.update", error)[1]).toEqual({
 			operation: "items.update",
-			error: { type: "Error", cause: { type: "Error", cause: { type: "TypeError" } } },
+			error: {
+				type: "Error",
+				cause: { type: "Error", cause: { type: "TypeError" } },
+			},
 		});
 	});
 
@@ -162,4 +187,75 @@ describe("logError", () => {
 			spy.mockRestore();
 		}
 	});
+});
+
+describe("diagnostic severity", () => {
+	it.each([
+		[
+			"items.update",
+			"An item with that name is already on your shopping list. Choose a different name or update the existing item.",
+		],
+		[
+			"quickAdds.add",
+			"This item is already in your Quick Adds. Adding this quantity would exceed the maximum of 99.",
+		],
+		["lists.delete", "Every household needs at least one shopping list."],
+		[
+			"items.update",
+			"This item may have changed or become unavailable. Refresh your shopping list and reopen the editor.",
+		],
+	])("warns for expected rejection in %s", (operation, message) => {
+		expect(captureWithLevel(operation, new Error(message)).level).toBe("warn");
+	});
+
+	it("preserves the cause when logging a duplicate as a warning", () => {
+		const message =
+			"An item with that name is already on your shopping list. Choose a different name or update the existing item.";
+		const result = captureWithLevel(
+			"items.update",
+			new Error(message, { cause: { code: "23505", details: "private" } }),
+		);
+		expect(result.level).toBe("warn");
+		expect(result.args[1].error).toEqual({
+			type: "Error",
+			message,
+			cause: { type: "UnknownError", code: "23505" },
+		});
+	});
+
+	it.each(["CLOSED", "TIMED_OUT"])("warns for realtime %s", (code) => {
+		expect(captureWithLevel("items.realtime", { code }).level).toBe("warn");
+	});
+
+	it.each([
+		["items.realtime", { code: "CHANNEL_ERROR" }],
+		["items.realtime", { code: "TIMED_OUT", cause: { code: "PGRST303" } }],
+		["items.update", { code: "42501", message: "private" }],
+		[
+			"items.update",
+			new Error("Quantity must stay between 1 and 99.", {
+				cause: { code: "42501" },
+			}),
+		],
+		["items.update", new TypeError("network failed")],
+		[
+			"shoppingList.initialLoad",
+			new Error("Quantity must stay between 1 and 99."),
+		],
+		["unknown", new Error("Quantity must stay between 1 and 99.")],
+	])("retains error severity for %s", (operation, error) => {
+		expect(captureWithLevel(operation, error).level).toBe("error");
+	});
+
+	it.each(["shoppingList.routeError", "quickAdd.routeError"])(
+		"logs route failures safely: %s",
+		(operation) => {
+			expect(
+				captureWithLevel(operation, new Error("private server details")),
+			).toEqual({
+				level: "error",
+				args: ["[Bastet Grocer]", { operation, error: { type: "Error" } }],
+			});
+		},
+	);
 });
