@@ -76,6 +76,7 @@ export default function DesktopShoppingListView({
 			<div className="flex flex-wrap items-center gap-2">
 				{shoppingList.completedCount > 0 && (
 					<ClearCompletedButton
+						disabled={shoppingList.hasPendingOperations}
 						compact
 						count={shoppingList.completedCount}
 						onClearCompleted={onRequestClearCompleted}
@@ -83,7 +84,11 @@ export default function DesktopShoppingListView({
 				)}
 
 				{shoppingList.items.length > 1 && (
-					<DeleteAllButton compact onDeleteAll={onRequestDeleteAll} />
+					<DeleteAllButton
+						compact
+						disabled={shoppingList.hasPendingOperations}
+						onDeleteAll={onRequestDeleteAll}
+					/>
 				)}
 			</div>
 		) : null;
@@ -92,6 +97,11 @@ export default function DesktopShoppingListView({
 		<div className="grid h-full min-h-0 min-w-0 grid-cols-[17rem_minmax(0,1fr)] overflow-hidden rounded-box border border-base-300 bg-base-100 xl:grid-cols-[20rem_minmax(0,1fr)]">
 			<ItemSidebar
 				selectedItem={selectedItem}
+				disabled={
+					selectedItem
+						? Boolean(shoppingList.pendingOperationFor(selectedItem.id))
+						: shoppingList.hasPendingOperations
+				}
 				copy={editorCopy}
 				onAddItem={(item) =>
 					shoppingList.handleAddItem({
@@ -124,6 +134,7 @@ export default function DesktopShoppingListView({
 					</>
 				}
 				items={shoppingList.items}
+				pendingOperationFor={shoppingList.pendingOperationFor}
 				selectedItemId={selectedItemId}
 				onSelectItem={handleSelectItem}
 				onChangeQuantity={shoppingList.handleChangeQuantity}

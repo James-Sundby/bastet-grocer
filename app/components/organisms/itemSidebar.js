@@ -4,6 +4,7 @@ import ItemEditorForm from "../molecules/itemEditorForm";
 
 export default function ItemSidebar({
 	selectedItem,
+	disabled = false,
 	copy,
 	onAddItem,
 	onUpdateItem,
@@ -19,6 +20,7 @@ export default function ItemSidebar({
 				<ItemEditorForm
 					key={selectedItem?.id ?? "new"}
 					item={selectedItem}
+					disabled={disabled}
 					copy={copy}
 					onAddItem={onAddItem}
 					onUpdateItem={onUpdateItem}

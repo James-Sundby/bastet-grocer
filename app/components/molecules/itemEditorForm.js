@@ -7,6 +7,7 @@ import ItemFields from "./itemFields";
 
 export default function ItemEditorForm({
 	item = null,
+	disabled = false,
 	copy,
 	onAddItem,
 	onUpdateItem,
@@ -23,7 +24,7 @@ export default function ItemEditorForm({
 	});
 	const [isDeleting, setIsDeleting] = useState(false);
 	const isSaving = form.isSubmitting;
-	const isBusy = isSaving || isDeleting;
+	const isBusy = disabled || isSaving || isDeleting;
 
 	const handleSubmit = async (event) => {
 		event.preventDefault();

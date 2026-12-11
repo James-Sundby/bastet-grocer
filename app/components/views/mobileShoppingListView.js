@@ -51,6 +51,7 @@ export default function MobileShoppingListView({
 				<MobileAddItemModal
 					key={activeListId}
 					onAddItem={shoppingList.handleAddItem}
+					disabled={shoppingList.hasPendingOperations}
 					suggestCategory={suggestCategory}
 					rememberCategoryPreference={rememberCategoryPreference}
 					toasts={toasts}
@@ -59,6 +60,7 @@ export default function MobileShoppingListView({
 
 			<ItemList
 				items={shoppingList.items}
+				pendingOperationFor={shoppingList.pendingOperationFor}
 				variant={isShoppingMode ? "shopping" : "list"}
 				onDelete={canDeleteItems ? shoppingList.handleRemoveItem : undefined}
 				onStatusChange={shoppingList.handleItemStatusChange}
@@ -72,14 +74,21 @@ export default function MobileShoppingListView({
 					{shoppingList.hasCompletedItems ? (
 						<div className="grid grid-cols-2 gap-2">
 							<ClearCompletedButton
+								disabled={shoppingList.hasPendingOperations}
 								onClearCompleted={onRequestClearCompleted}
 								count={shoppingList.completedCount}
 							/>
 
-							<DeleteAllButton onDeleteAll={onRequestDeleteAll} />
+							<DeleteAllButton
+								disabled={shoppingList.hasPendingOperations}
+								onDeleteAll={onRequestDeleteAll}
+							/>
 						</div>
 					) : (
-						<DeleteAllButton onDeleteAll={onRequestDeleteAll} />
+						<DeleteAllButton
+							disabled={shoppingList.hasPendingOperations}
+							onDeleteAll={onRequestDeleteAll}
+						/>
 					)}
 				</div>
 			)}

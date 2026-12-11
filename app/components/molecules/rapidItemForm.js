@@ -9,6 +9,7 @@ import QuantityStepper from "./quantityStepper";
 
 export default function RapidItemForm({
 	onAddItem,
+	disabled = false,
 	isQuickAdd = false,
 	suggestCategory,
 	rememberCategoryPreference,
@@ -36,6 +37,7 @@ export default function RapidItemForm({
 
 	const handleSubmit = async (event) => {
 		event.preventDefault();
+		if (disabled) return;
 		await submit((item) =>
 			onAddItem(isQuickAdd ? item : { ...item, completed: false }),
 		);
@@ -62,7 +64,7 @@ export default function RapidItemForm({
 				<button
 					type="submit"
 					aria-label={isSubmitting ? pendingAriaLabel : submitAriaLabel}
-					disabled={isSubmitting || !canSubmit}
+					disabled={disabled || isSubmitting || !canSubmit}
 					className="btn btn-primary w-20 shrink-0"
 				>
 					{isSubmitting ? (
@@ -100,7 +102,7 @@ export default function RapidItemForm({
 			{isExpanded && (
 				<fieldset
 					id={detailsId}
-					disabled={isSubmitting}
+					disabled={disabled || isSubmitting}
 					className="flex min-w-0 flex-col gap-3 border-t border-base-300 pt-3"
 				>
 					<legend className="sr-only">Item details</legend>
@@ -113,7 +115,7 @@ export default function RapidItemForm({
 								quantity={draft.quantity}
 								onDecrease={() => changeQuantity(-1)}
 								onIncrease={() => changeQuantity(1)}
-								disabled={isSubmitting}
+								disabled={disabled || isSubmitting}
 							/>
 						</div>
 

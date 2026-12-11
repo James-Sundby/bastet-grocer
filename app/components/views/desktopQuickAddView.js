@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import ItemSidebar from "@/app/components/organisms/itemSidebar";
 import ItemTable from "@/app/components/organisms/itemTable";
 
@@ -30,9 +30,6 @@ export default function DesktopQuickAddView({
 }) {
 	const [selectedItemId, setSelectedItemId] = useState(null);
 
-	const pendingAdds = useRef(new Set());
-	const [addingItemIds, setAddingItemIds] = useState(new Set());
-
 	const selectedItem =
 		quickAdds.items.find((item) => item.id === selectedItemId) ?? null;
 
@@ -50,22 +47,6 @@ export default function DesktopQuickAddView({
 			setSelectedItemId(null);
 		}
 	}, [selectedItemId, quickAdds.items]);
-
-	const handleAddToShoppingList = async (item) => {
-		if (!activeListId || pendingAdds.current.has(item.id)) {
-			return;
-		}
-
-		pendingAdds.current.add(item.id);
-		setAddingItemIds(new Set(pendingAdds.current));
-
-		try {
-			await quickAdds.handleAddToShoppingList(item);
-		} finally {
-			pendingAdds.current.delete(item.id);
-			setAddingItemIds(new Set(pendingAdds.current));
-		}
-	};
 
 	const sidebarFooter = (
 		<div className="flex flex-col gap-3">
@@ -95,6 +76,11 @@ export default function DesktopQuickAddView({
 		<div className="grid h-full min-h-0 min-w-0 grid-cols-[17rem_minmax(0,1fr)] overflow-hidden rounded-box border border-base-300 bg-base-100 xl:grid-cols-[20rem_minmax(0,1fr)]">
 			<ItemSidebar
 				selectedItem={selectedItem}
+				disabled={
+					selectedItem
+						? Boolean(quickAdds.pendingOperationFor(selectedItem.id))
+						: quickAdds.hasPendingOperations
+				}
 				copy={editorCopy}
 				onAddItem={quickAdds.handleAddItem}
 				onUpdateItem={quickAdds.handleUpdateQuickAddItem}
@@ -124,6 +110,7 @@ export default function DesktopQuickAddView({
 					</>
 				}
 				items={quickAdds.items}
+				pendingOperationFor={quickAdds.pendingOperationFor}
 				selectedItemId={selectedItemId}
 				onSelectItem={handleSelectItem}
 				onChangeQuantity={quickAdds.handleChangeQuantity}
@@ -131,14 +118,15 @@ export default function DesktopQuickAddView({
 					label: "Add to List",
 					widthClass: "w-32",
 					render: (item) => {
-						const isAdding = addingItemIds.has(item.id);
+						const pendingOperation = quickAdds.pendingOperationFor(item.id);
+						const isAdding = pendingOperation === "send";
 
 						return (
 							<button
 								type="button"
 								className="btn btn-primary btn-sm w-full"
-								onClick={() => handleAddToShoppingList(item)}
-								disabled={isAdding || !activeListId}
+								onClick={() => quickAdds.handleAddToShoppingList(item)}
+								disabled={Boolean(pendingOperation) || !activeListId}
 								aria-busy={isAdding}
 								aria-label={`Add ${item.name} to ${
 									activeList?.title ?? "shopping list"
