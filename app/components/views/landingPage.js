@@ -60,7 +60,7 @@ function MockItemCard({ item }) {
 									</p>
 
 									<div className="mt-2 flex flex-wrap gap-2">
-										<span className="badge badge-soft badge-neutral">
+										<span className="badge badge-soft badge-neutral h-auto min-h-6 max-w-full px-2 py-0.5 text-left">
 											Qty: <span className="font-bold">{item.quantity}</span>
 										</span>
 
@@ -92,6 +92,8 @@ export default function LandingPage() {
 					fill
 					sizes="100vw"
 					className="-z-10 object-cover brightness-[0.35]"
+					loading="eager"
+					fetchPriority="high"
 				/>
 
 				<div className="absolute inset-0 -z-5 backdrop-blur-xs" />
