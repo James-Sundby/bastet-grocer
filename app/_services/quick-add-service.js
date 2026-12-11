@@ -120,7 +120,8 @@ export async function changeQuickAddQuantity(supabase, itemId, delta) {
 	if (error) {
 		if (
 			error.code === "P0001" &&
-			error.message === "Quick add not found or quantity must stay between 1 and 99."
+			error.message ===
+				"Quick add not found or quantity must stay between 1 and 99."
 		) {
 			throw new Error(
 				"The Quick Add may be unavailable or the new quantity would be outside 1–99. Refresh your Quick Adds and try again.",

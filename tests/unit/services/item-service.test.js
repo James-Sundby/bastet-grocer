@@ -11,15 +11,31 @@ import {
 import { createSupabaseMock } from "./supabaseMock";
 
 const item = { name: "Cheese", quantity: 1, category: "dairy", note: "" };
-const row = { ...item, id: "item-1", completed: false, updated_at: "2026-01-01T00:00:00Z" };
-const mappedRow = { ...item, id: row.id, completed: false, updatedAt: row.updated_at };
+const row = {
+	...item,
+	id: "item-1",
+	completed: false,
+	updated_at: "2026-01-01T00:00:00Z",
+};
+const mappedRow = {
+	...item,
+	id: row.id,
+	completed: false,
+	updatedAt: row.updated_at,
+};
 const unexpected = { code: "XX000", message: "Private database details" };
-const quantityError = { code: "P0001", message: "Item not found or quantity must stay between 1 and 99." };
+const quantityError = {
+	code: "P0001",
+	message: "Item not found or quantity must stay between 1 and 99.",
+};
 
 describe("addItem", () => {
 	it("keeps the RPC result as the source of truth for quantity", async () => {
 		const { supabase } = createSupabaseMock({ data: { ...row, quantity: 99 } });
-		expect(await addItem(supabase, "org-1", "list-1", item)).toEqual({ ...mappedRow, quantity: 99 });
+		expect(await addItem(supabase, "org-1", "list-1", item)).toEqual({
+			...mappedRow,
+			quantity: 99,
+		});
 	});
 });
 
@@ -44,8 +60,14 @@ describe("removeItem", () => {
 
 describe("updateItemStatus", () => {
 	it("returns the updated completion status", async () => {
-		const { supabase, query } = createSupabaseMock({ data: { ...row, completed: true } });
-		expect(await updateItemStatus(supabase, row.id, true)).toEqual({ id: row.id, completed: true, updatedAt: row.updated_at });
+		const { supabase, query } = createSupabaseMock({
+			data: { ...row, completed: true },
+		});
+		expect(await updateItemStatus(supabase, row.id, true)).toEqual({
+			id: row.id,
+			completed: true,
+			updatedAt: row.updated_at,
+		});
 		expect(query.update).toHaveBeenCalledWith({ completed: true });
 		expect(query.maybeSingle).toHaveBeenCalledTimes(1);
 	});
@@ -57,33 +79,52 @@ describe("updateItemStatus", () => {
 	});
 	it("preserves a real database error", async () => {
 		const { supabase } = createSupabaseMock({ error: unexpected });
-		await expect(updateItemStatus(supabase, row.id, true)).rejects.toBe(unexpected);
+		await expect(updateItemStatus(supabase, row.id, true)).rejects.toBe(
+			unexpected,
+		);
 	});
 });
 
 describe("changeItemQuantity", () => {
 	it("returns the updated quantity and timestamp", async () => {
 		const { supabase } = createSupabaseMock({ data: { ...row, quantity: 2 } });
-		expect(await changeItemQuantity(supabase, row.id, 1)).toEqual({ id: row.id, quantity: 2, updatedAt: row.updated_at });
-		expect(supabase.rpc).toHaveBeenCalledWith("change_item_quantity", { p_item_id: row.id, p_delta: 1 });
-	});
-	it.each([-1, 1])("preserves ambiguity for a failed quantity change (%s)", async (delta) => {
-		const { supabase } = createSupabaseMock({ error: quantityError });
-		await expect(changeItemQuantity(supabase, row.id, delta)).rejects.toMatchObject({
-			message: "The item may be unavailable or the new quantity would be outside 1–99. Refresh your shopping list and try again.",
-			cause: quantityError,
+		expect(await changeItemQuantity(supabase, row.id, 1)).toEqual({
+			id: row.id,
+			quantity: 2,
+			updatedAt: row.updated_at,
+		});
+		expect(supabase.rpc).toHaveBeenCalledWith("change_item_quantity", {
+			p_item_id: row.id,
+			p_delta: 1,
 		});
 	});
+	it.each([-1, 1])(
+		"preserves ambiguity for a failed quantity change (%s)",
+		async (delta) => {
+			const { supabase } = createSupabaseMock({ error: quantityError });
+			await expect(
+				changeItemQuantity(supabase, row.id, delta),
+			).rejects.toMatchObject({
+				message:
+					"The item may be unavailable or the new quantity would be outside 1–99. Refresh your shopping list and try again.",
+				cause: quantityError,
+			});
+		},
+	);
 	it("does not translate unrelated database errors", async () => {
 		const { supabase } = createSupabaseMock({ error: unexpected });
-		await expect(changeItemQuantity(supabase, row.id, 1)).rejects.toBe(unexpected);
+		await expect(changeItemQuantity(supabase, row.id, 1)).rejects.toBe(
+			unexpected,
+		);
 	});
 });
 
 describe("updateItem", () => {
 	it("keeps the concurrent edit guard and returns the updated item", async () => {
 		const { supabase, query } = createSupabaseMock({ data: row });
-		expect(await updateItem(supabase, row.id, item, row.updated_at)).toEqual(mappedRow);
+		expect(await updateItem(supabase, row.id, item, row.updated_at)).toEqual(
+			mappedRow,
+		);
 		expect(query.eq).toHaveBeenCalledWith("updated_at", row.updated_at);
 	});
 	it("rejects a missing timestamp before contacting the database", async () => {
@@ -95,30 +136,40 @@ describe("updateItem", () => {
 	});
 	it("explains a stale or unavailable record", async () => {
 		const { supabase } = createSupabaseMock();
-		await expect(updateItem(supabase, row.id, item, row.updated_at)).rejects.toThrow(
+		await expect(
+			updateItem(supabase, row.id, item, row.updated_at),
+		).rejects.toThrow(
 			"This item may have changed or become unavailable. Refresh your shopping list and reopen the editor.",
 		);
 	});
 	it("explains a duplicate name and preserves the original error", async () => {
 		const error = { code: "23505", message: "Private constraint details" };
 		const { supabase } = createSupabaseMock({ error });
-		await expect(updateItem(supabase, row.id, item, row.updated_at)).rejects.toMatchObject({
-			message: "An item with that name is already on your shopping list. Choose a different name or update the existing item.",
+		await expect(
+			updateItem(supabase, row.id, item, row.updated_at),
+		).rejects.toMatchObject({
+			message:
+				"An item with that name is already on your shopping list. Choose a different name or update the existing item.",
 			cause: error,
 		});
 	});
 	it("preserves unrelated errors", async () => {
 		const { supabase } = createSupabaseMock({ error: unexpected });
-		await expect(updateItem(supabase, row.id, item, row.updated_at)).rejects.toBe(unexpected);
+		await expect(
+			updateItem(supabase, row.id, item, row.updated_at),
+		).rejects.toBe(unexpected);
 	});
 });
 
 describe("bulk clearing", () => {
-	it.each([0, 2])("returns the completed-item deletion count (%s)", async (count) => {
-		const { supabase } = createSupabaseMock();
-		supabase.rpc.mockResolvedValue({ data: count, error: null });
-		expect(await clearCompletedItems(supabase, "list-1")).toBe(count);
-	});
+	it.each([0, 2])(
+		"returns the completed-item deletion count (%s)",
+		async (count) => {
+			const { supabase } = createSupabaseMock();
+			supabase.rpc.mockResolvedValue({ data: count, error: null });
+			expect(await clearCompletedItems(supabase, "list-1")).toBe(count);
+		},
+	);
 	it("still rejects a zero-row clear of the entire list", async () => {
 		const { supabase, query } = createSupabaseMock();
 		query.select.mockResolvedValue({ data: [], error: null });

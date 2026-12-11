@@ -1,15 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { createList, deleteList, renameList } from "@/app/_services/list-service";
+import {
+	createList,
+	deleteList,
+	renameList,
+} from "@/app/_services/list-service";
 import { getFriendlyErrorMessage } from "@/app/_utils/errorHandling";
 import { createSupabaseMock } from "./supabaseMock";
 
-const row = { id: "list-1", title: "Groceries", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" };
-const mappedRow = { id: row.id, title: row.title, createdAt: row.created_at, updatedAt: row.updated_at };
+const row = {
+	id: "list-1",
+	title: "Groceries",
+	created_at: "2026-01-01T00:00:00Z",
+	updated_at: "2026-01-02T00:00:00Z",
+};
+const mappedRow = {
+	id: row.id,
+	title: row.title,
+	createdAt: row.created_at,
+	updatedAt: row.updated_at,
+};
 
 describe("renameList", () => {
 	it("returns the updated list with its normalized title", async () => {
 		const { supabase, query } = createSupabaseMock({ data: row });
-		expect(await renameList(supabase, row.id, " Groceries ")).toEqual(mappedRow);
+		expect(await renameList(supabase, row.id, " Groceries ")).toEqual(
+			mappedRow,
+		);
 		expect(query.update).toHaveBeenCalledWith({ title: "Groceries" });
 		expect(query.eq).toHaveBeenCalledWith("id", row.id);
 		expect(query.maybeSingle).toHaveBeenCalledTimes(1);
@@ -27,7 +43,9 @@ describe("renameList", () => {
 	});
 	it("rejects an empty title before contacting the database", async () => {
 		const { supabase } = createSupabaseMock();
-		await expect(renameList(supabase, row.id, "  ")).rejects.toThrow("List title is required.");
+		await expect(renameList(supabase, row.id, "  ")).rejects.toThrow(
+			"List title is required.",
+		);
 		expect(supabase.from).not.toHaveBeenCalled();
 	});
 });
@@ -42,11 +60,16 @@ describe("createList", () => {
 
 describe("deleteList", () => {
 	it("preserves the last-list restriction", async () => {
-		const error = { code: "P0001", message: "Every household needs at least one shopping list." };
+		const error = {
+			code: "P0001",
+			message: "Every household needs at least one shopping list.",
+		};
 		const { supabase } = createSupabaseMock();
 		supabase.rpc.mockResolvedValue({ data: null, error });
 		await expect(deleteList(supabase, row.id)).rejects.toBe(error);
-		expect(getFriendlyErrorMessage(error, "Could not delete list.")).toBe(error.message);
+		expect(getFriendlyErrorMessage(error, "Could not delete list.")).toBe(
+			error.message,
+		);
 	});
 	it("returns the contextual missing-list message without losing the raw error", async () => {
 		const error = { code: "P0001", message: "Shopping list not found." };

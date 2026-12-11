@@ -71,11 +71,22 @@ describe("getFriendlyErrorMessage", () => {
 	});
 
 	it.each([
-		["List not found.", "This shopping list is no longer available. Refresh your lists and try again."],
-		["Shopping list not found.", "This shopping list is no longer available. Refresh your lists and try again."],
-		["Quick add item not found.", "This Quick Add is no longer available. Refresh your Quick Adds and try again."],
+		[
+			"List not found.",
+			"This shopping list is no longer available. Refresh your lists and try again.",
+		],
+		[
+			"Shopping list not found.",
+			"This shopping list is no longer available. Refresh your lists and try again.",
+		],
+		[
+			"Quick add item not found.",
+			"This Quick Add is no longer available. Refresh your Quick Adds and try again.",
+		],
 	])("maps the RPC recovery message: %s", (message, expected) => {
-		expect(getFriendlyErrorMessage({ code: "P0001", message }, fallback)).toBe(expected);
+		expect(getFriendlyErrorMessage({ code: "P0001", message }, fallback)).toBe(
+			expected,
+		);
 	});
 
 	it.each([
