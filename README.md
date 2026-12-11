@@ -53,12 +53,10 @@ Node.js 24 and npm are required. Run the following commands from the repository 
 
 ```sh
 npm ci --include=dev --include=optional
-npm run lint
-npm run test:coverage
-npm run build
+npm run verify
 ```
 
-Use `npm test` to run the unit tests without coverage reporting, or `npm run test:watch` during development. Unit tests do not require application credentials or live database access. The Next.js build requires appropriate development environment configuration; see the database development documentation before running it.
+Use npm run verify:fix to apply safe Biome fixes before running the complete verification process. Review any resulting changes before committing. Unit tests include application utilities and mocked service behaviour, while coverage reporting currently focuses on application utilities.
 
 The current coverage scope is application utilities, not the entire application. See the [testing documentation](docs/TESTING.md) for test organization, coverage and continuous integration details.
 

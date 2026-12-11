@@ -18,7 +18,7 @@ With successful weekly backups, up to a week of changes may be unrecoverable if 
 - [ ] Review GitHub Actions dependency releases and update pinned
   commit references where appropriate. Verify the full commit SHA against the official release.
 - [ ] Review recent CI workflow failures and recurring issues.
-- [ ] After dependency updates, run unit tests, lint, build and dependency audits before merging.
+- [ ] After dependency updates, run `npm run verify` and dependency audits before merging.
 - [ ] Review Vercel deployment errors, usage and environment settings.
 - [ ] Review Supabase Advisors and project usage.
 - [ ] Review Clerk authentication/organization settings and usage.
@@ -37,7 +37,7 @@ With successful weekly backups, up to a week of changes may be unrecoverable if 
 ### Before merging
 
 - [ ] Review changes and confirm the correct deployment targets.
-- [ ] Run local linting, unit tests, coverage and production build checks.
+- [ ] Run `npm run verify` for linting, formatting, import organization, unit tests, coverage and production build checks.
 - [ ] Review full and production dependency security audits.
 - [ ] Confirm all required GitHub status checks and CodeQL requirements are satisfied.
 - [ ] Verify that the Vercel Preview uses development configuration.
@@ -49,14 +49,12 @@ Local verification commands:
 
 ```cmd
 npm ci --include=dev --include=optional
-npm run lint
-npm run test:coverage
-npm run build
+npm run verify
 npm audit
 npm audit --omit=dev
 ```
 
-The coverage command also executes the unit test suite, so a separate `npm test` run is optional. The local production build may require development environment variables. Run the same checks after dependency upgrades or significant refactors. Add database, integration and end-to-end test commands when those suites have been implemented and verified.
+After manual development testing, stop the dev server and use `npm run verify:fix` to apply safe Biome fixes before verification. Review the resulting diff. `npm run verify` does not apply source fixes. Both scripts stop at the first failed command; coverage already executes the unit suite. The local production build may require development environment variables. Run the same checks after dependency upgrades or significant refactors. Add database, integration and end-to-end test commands when those suites have been implemented and verified.
 
 ### After merging and deployment
 
@@ -72,6 +70,25 @@ The coverage command also executes the unit test suite, so a separate `npm test`
 Use an authorized household and temporary test items or lists when smoke testing production. Clean up test data afterward.
 
 Database migrations remain a separate, manually controlled operation. Merging application changes does not automatically apply database migrations. Coordinate schema and application changes using the documented database workflow.
+
+## Application diagnostics and recovery
+
+Application services translate recognized database errors into actionable messages and preserve the original error through `Error.cause` where translated. The `app/_utils/errorHandling.js` utility controls recognized user-facing messages; `app/_utils/logger.js` emits structured, sanitized diagnostics using a fixed set of operation names.
+
+Filter console output for `[Bastet Grocer]` when investigating a failure. Expected mutation rejections (such as duplicate names or recognized quantity limits) and Realtime `CLOSED`/`TIMED_OUT` statuses are warnings. Unexpected failures, recognized authentication or authorization failures and initial page-loading failures remain errors. A Realtime closure by itself does not identify its cause.
+
+| Location | Where to inspect diagnostics |
+| --- | --- |
+| Local server (`npm run dev` or `npm run start`) | VS Code terminal |
+| Client-side failures | Browser developer console; Next.js development tooling may also forward these to the terminal |
+| Deployed server-side failures | Vercel runtime logs |
+| Deployed client-side failures | Browser developer console; no centralized client log collection is configured |
+
+The logger retains recognized error types, codes and allowlisted messages, with bounded sanitized causes. It does not intentionally record raw error messages, stacks, identifiers, tokens, item names, notes or request payloads. Framework-generated logs and development stack traces are separate from the custom logger and may contain additional information. Review all logs for sensitive data before sharing them. Unknown failures may have limited diagnostic detail; investigate locally with development data and remove any temporary raw logging before committing or deploying.
+
+The Shopping List and Quick Add server components call `connection()` before authenticated data loading to avoid prerendering request-specific database queries. Their loading alerts and route error boundaries provide a manual **Try again** action that reloads the page. Normal synchronization retries remain separate. There is no automatic page-reload recovery.
+
+During incident review, record the operation, safe error code, environment and reproducible steps. For repeated Realtime failures, verify cross-tab updates and distinguish them from polling before changing subscriptions. Do not change database permissions or suppress unknown errors merely to silence logs.
 
 ## Branch protection
 
@@ -91,7 +108,9 @@ Do not disable branch protection to resolve routine workflow failures. Review th
 
 ## Continuous integration maintenance
 
-The workflow in `.github/workflows/ci.yml` runs linting and unit tests with coverage on Linux using the Node.js version specified in `package.json`. Vercel independently performs the Next.js build and preview deployment. The CI workflow does not require application credentials or production database access.
+The workflow in `.github/workflows/ci.yml` should run Biome checks (linting, formatting and import organization) and unit tests with coverage on Linux using the Node.js version specified in `package.json`. Vercel independently performs the Next.js build and preview deployment. The CI workflow does not require application credentials or production database access.
+
+Keep the existing `Lint and Unit Tests` job name because it is a required status check. Use `npm run check` in the code-quality step, rather than `npm run lint`. Do not use the local `verify` script in CI unless the workflow is deliberately expanded to build the application with appropriate development configuration.
 
 Review official action releases when updating pinned dependencies:
 

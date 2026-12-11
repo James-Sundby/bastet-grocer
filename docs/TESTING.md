@@ -1,6 +1,6 @@
 # Testing
 
-Bastet Grocer uses Vitest for unit testing. Tests protect existing application behaviour, document business rules and help detect regressions during refactoring and dependency upgrades.
+Bastet Grocer uses Vitest for utility and mocked service unit testing. Tests protect existing application behaviour, document business rules and help detect regressions during refactoring and dependency upgrades.
 
 ## Running tests
 
@@ -12,10 +12,22 @@ Run commands from the repository root with Node.js 24 and dependencies installed
 | `npm run test:watch` | Run tests in watch mode during development |
 | `npm test -- tests/unit/utils/listSelection.test.js` | Run an individual test file |
 | `npm run test:coverage` | Run unit tests and generate a coverage report |
-| `npm run lint` | Check code quality using Biome |
+| `npm run check` | Check linting, formatting and import organization without writing fixes |
+| `npm run check:fix` | Apply safe Biome fixes, formatting and import organization |
+| `npm run verify` | Run Biome checks, unit tests with coverage and the Next.js production build |
+| `npm run verify:fix` | Apply safe Biome fixes, then run `verify` |
 | `npm run build` | Verify the Next.js production build |
 
 The current unit tests run in a Node environment and do not require Docker, a running Next.js server, Supabase credentials, Clerk sessions or live database access. The application build is a separate check and may require development environment variables.
+
+After manual testing with `npm run dev`, stop the development server and run:
+
+```cmd
+npm run verify:fix
+git diff
+```
+
+Review the fixes before staging changes. Use `npm run verify` when source files should remain unchanged. The scripts stop at the first failed command; coverage already runs the full unit suite. To test the compiled application locally after a successful verification, run `npm run start` using development credentials and data. Do not run development and production-mode servers against the same build directory simultaneously.
 
 ## Organization
 
@@ -24,13 +36,20 @@ The root `vitest.config.mjs` configures the Node test environment, the `@` impor
 ```text
 tests/
 └── unit/
+    ├── services/
+    │   ├── item-service.test.js
+    │   ├── list-service.test.js
+    │   ├── quick-add-service.test.js
+    │   └── supabaseMock.js
     └── utils/
+        ├── errorHandling.test.js
         ├── householdPermissions.test.js
         ├── itemCategory.test.js
         ├── itemForm.test.js
         ├── itemSorting.test.js
         ├── itemValidation.test.js
         ├── listSelection.test.js
+        ├── logger.test.js
         └── refreshCoordinator.test.js
 ```
 
@@ -40,6 +59,8 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 
 | Utility | Behaviour under test |
 | --- | --- |
+| `errorHandling.js` | Allowlisted user-facing messages, permission failures, RPC recovery messages and safe fallbacks |
+| `logger.js` | Sanitized diagnostics, error causes, warning/error severity and logging failure isolation |
 | `householdPermissions.js` | Administrator/member permissions and unsupported roles |
 | `itemCategory.js` | Name normalization, remembered preferences, keyword matching and category fallback |
 | `itemForm.js` | Draft initialization, category resolution, field transformations and preserving input during submission |
@@ -48,13 +69,25 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 | `listSelection.js` | Active list selection, fallback behaviour and URL handling |
 | `refreshCoordinator.js` | Concurrent reads/writes, invalidation, stale responses, error handling and disposal |
 
-These suites are implemented and reported passing. Test totals may change as cases are added; use the runner output as the source of truth.
+### Mocked service tests
+
+| Service | Behaviour under test |
+| --- | --- |
+| `item-service.js` | Duplicate names, missing or unavailable rows, quantity errors, stale edits and successful responses |
+| `quick-add-service.js` | Combined quantity overflow, duplicate names, missing rows, stale edits and successful responses |
+| `list-service.js` | List renaming, unavailable rows and error propagation |
+
+The shared `supabaseMock.js` provides mocked Supabase query builders. These tests verify JavaScript service behaviour without network access; they do not verify actual PostgreSQL constraints, RPC semantics or RLS policies.
+
+Test totals change as cases are added; use the runner output as the source of truth. The Phase 5.1 patches add service and diagnostic tests to the original utility suites. Run the complete Vitest suite locally and in CI before merging.
 
 ## Coverage reporting
 
 Bastet Grocer uses Vitest's V8 coverage provider to measure
 unit test coverage across the application utilities in
 `app/_utils/`.
+
+The mocked service suites run as part of the unit suite, but service source files are not yet included in coverage reporting. Hook and component coverage is also outside the current scope.
 
 Generate a coverage report:
 
@@ -100,6 +133,23 @@ Generated coverage reports are excluded from version control.
 
 Run tests during development and before merging. A failing test should be investigated rather than deleted or weakened merely to make the suite pass. Review coverage reports for important untested paths; a high coverage percentage is not proof of correctness.
 
+## Manual error-recovery regression checks
+
+Use the development environment for failure simulations. Confirm both `npm run dev` and a successful `npm run build` followed by `npm run start` behave correctly.
+
+- [ ] Rename a grocery item or Quick Add to an existing name; verify the friendly toast, unchanged record and sanitized warning.
+- [ ] Add to an existing Quick Add at quantity 99; verify the combined-quantity rejection and warning.
+- [ ] Verify normal item and list mutations still succeed.
+- [ ] Verify stale edits produce a recovery message if a concurrent edit can be reproduced.
+- [ ] Simulate an initial server-loading failure; verify the alert and manual **Try again** action after restoring normal behaviour.
+- [ ] Simulate an unexpected rendering error; verify the route-level fallback and recovery.
+- [ ] Verify authentication redirects and household setup, list navigation and direct page reloads.
+- [ ] Check production-mode logs for unexpected prerender fetch rejections. Both authenticated data components use `connection()` to defer work until request time.
+- [ ] Verify cross-tab synchronization and recovery after network interruption. Polling can mask Realtime failures; confirm prompt updates without relying on focus changes or a polling interval.
+- [ ] Remove temporary error simulations and raw debug statements before verification and commit.
+
+A manual retry reloads the current page and resets transient state. Ordinary synchronization errors retain their existing refresh recovery. Route boundaries do not handle all event-handler or layout errors.
+
 ## Troubleshooting
 
 **No test files found:** check that files are named `*.test.js` and located under `tests/unit/` as required by the Vitest configuration.
@@ -118,11 +168,14 @@ The installation was repaired by reinstalling with optional dependencies include
 | Layer | Tool | Status |
 | --- | --- | --- |
 | JavaScript unit tests | Vitest | Implemented |
-| Coverage reporting | Vitest | Implemented |
+| Mocked service unit tests | Vitest | Implemented; expand coverage in Phase 6 |
+| Coverage reporting | Vitest | Implemented (utilities only) |
 | React components and hooks | React Testing Library / Vitest | Planned |
 | Database functions, constraints and RLS | pgTAP / local Supabase | Planned |
 | End-to-end application workflows | Playwright | Planned |
-| Continuous integration and required checks | GitHub Actions | Planned |
+| Continuous integration and required checks | GitHub Actions | Implemented |
+
+The GitHub Actions `Lint and Unit Tests` job should run `npm run check` and `npm run test:coverage`. Keep the required job name unchanged; Vercel independently checks the application build and preview.
 
 Unit tests do not establish that database authorization is correct, that Clerk sessions behave as intended, or that complete application workflows work across devices. Database and end-to-end tests must use isolated development or disposable local environments, never the production database. In particular, future regression tests should cover first-time household initialization, cross-household isolation, Quick Add targeting after switching lists, and Realtime synchronization.
 
