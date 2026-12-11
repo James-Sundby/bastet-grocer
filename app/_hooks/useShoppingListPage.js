@@ -298,13 +298,22 @@ export function useShoppingListPage({
 			);
 			if (!sync.isCurrent()) return false;
 
-			notify({
-				title: "Checked items cleared",
-				message: `${deletedCount} checked item${
-					deletedCount === 1 ? "" : "s"
-				} removed from your list.`,
-				type: "success",
-			});
+			if (deletedCount === 0) {
+				notify({
+					title: "No checked items to clear",
+					message:
+						"No checked items were removed. Refresh your shopping list if it is out of date.",
+					type: "info",
+				});
+			} else {
+				notify({
+					title: "Checked items cleared",
+					message: `${deletedCount} checked item${
+						deletedCount === 1 ? "" : "s"
+					} removed from your list.`,
+					type: "success",
+				});
+			}
 
 			return true;
 		} catch (error) {

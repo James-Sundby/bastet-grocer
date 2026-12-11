@@ -80,10 +80,16 @@ export async function renameList(supabase, listId, title) {
 		})
 		.eq("id", listId)
 		.select(LIST_COLUMNS)
-		.single();
+		.maybeSingle();
 
 	if (error) {
 		throw error;
+	}
+
+	if (!data) {
+		throw new Error(
+			"This shopping list is no longer available or cannot be renamed. Refresh your lists and try again.",
+		);
 	}
 
 	return mapListRow(data);

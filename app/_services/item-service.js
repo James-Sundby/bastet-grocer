@@ -14,7 +14,10 @@ export function mapItemRow(row) {
 
 function throwFriendlyDuplicateError(error) {
 	if (error?.code === "23505") {
-		throw new Error("That item is already on this list.");
+		throw new Error(
+			"An item with that name is already on your shopping list. Choose a different name or update the existing item.",
+			{ cause: error },
+		);
 	}
 
 	throw error;
@@ -83,10 +86,16 @@ export async function removeItem(supabase, itemId) {
 		.delete()
 		.eq("id", itemId)
 		.select("id")
-		.single();
+		.maybeSingle();
 
 	if (error) {
 		throw error;
+	}
+
+	if (!data) {
+		throw new Error(
+			"This item is no longer available or cannot be removed. Refresh your shopping list and try again.",
+		);
 	}
 
 	return data.id;
@@ -104,10 +113,16 @@ export async function updateItemStatus(supabase, itemId, completed) {
 		})
 		.eq("id", itemId)
 		.select("id, completed, updated_at")
-		.single();
+		.maybeSingle();
 
 	if (error) {
 		throw error;
+	}
+
+	if (!data) {
+		throw new Error(
+			"This item is no longer available or cannot be updated. Refresh your shopping list and try again.",
+		);
 	}
 
 	return {
@@ -174,6 +189,16 @@ export async function changeItemQuantity(supabase, itemId, delta) {
 		.single();
 
 	if (error) {
+		if (
+			error.code === "P0001" &&
+			error.message === "Item not found or quantity must stay between 1 and 99."
+		) {
+			throw new Error(
+				"The item may be unavailable or the new quantity would be outside 1–99. Refresh your shopping list and try again.",
+				{ cause: error },
+			);
+		}
+
 		throw error;
 	}
 
@@ -191,7 +216,7 @@ export async function updateItem(supabase, itemId, item, expectedUpdatedAt) {
 
 	if (!expectedUpdatedAt) {
 		throw new Error(
-			"This item is out of date. Refresh the list and try again.",
+			"This item is out of date. Refresh your shopping list and reopen the editor.",
 		);
 	}
 
@@ -217,7 +242,7 @@ export async function updateItem(supabase, itemId, item, expectedUpdatedAt) {
 
 	if (!data) {
 		throw new Error(
-			"Someone else changed or removed this item. Refresh the list and reopen the editor.",
+			"This item may have changed or become unavailable. Refresh your shopping list and reopen the editor.",
 		);
 	}
 

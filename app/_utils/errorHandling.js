@@ -6,30 +6,47 @@ const friendlyErrorMessages = new Set([
 	"Category is required.",
 	"Quantity must be a whole number between 1 and 99.",
 	"Quantity must stay between 1 and 99.",
-	"That item is already on this list.",
-	"That item is already in your quick adds.",
 	"Create or select a list before adding items.",
-	"Organization is required.",
-	"List ID is required.",
-	"This item is out of date. Refresh the list and try again.",
-	"Someone else changed or removed this item. Refresh the list and reopen the editor.",
 	"Item name must be 50 characters or less.",
 	"Note must be 120 characters or less.",
 	"Invalid category.",
-	"Quantity change must be -1 or 1.",
 	"List title must be 50 characters or less.",
 	"Item name must be between 1 and 50 characters.",
 	"You do not have permission to edit this household.",
 	"Only household administrators can clear completed items.",
 	"Only household administrators can delete shopping lists.",
 	"Every household needs at least one shopping list.",
-	"List not found.",
-	"Shopping list not found.",
-	"Quick add item not found.",
-	"Item not found or quantity must stay between 1 and 99.",
-	"Quick add not found or quantity must stay between 1 and 99.",
 	"Shopping list could not be deleted.",
 	"No items were removed. Refresh your shopping list and try again.",
+	"An item with that name is already on your shopping list. Choose a different name or update the existing item.",
+	"An item with that name is already in your Quick Adds. Choose a different name or update the existing item.",
+	"This item is already in your Quick Adds. Adding this quantity would exceed the maximum of 99.",
+	"This item is no longer available or cannot be removed. Refresh your shopping list and try again.",
+	"This item is no longer available or cannot be updated. Refresh your shopping list and try again.",
+	"This Quick Add is no longer available or cannot be removed. Refresh your Quick Adds and try again.",
+	"This shopping list is no longer available or cannot be renamed. Refresh your lists and try again.",
+	"This item is out of date. Refresh your shopping list and reopen the editor.",
+	"This Quick Add is out of date. Refresh your Quick Adds and reopen the editor.",
+	"This item may have changed or become unavailable. Refresh your shopping list and reopen the editor.",
+	"This Quick Add may have changed or become unavailable. Refresh your Quick Adds and reopen the editor.",
+	"The item may be unavailable or the new quantity would be outside 1–99. Refresh your shopping list and try again.",
+	"The Quick Add may be unavailable or the new quantity would be outside 1–99. Refresh your Quick Adds and try again.",
+]);
+
+// These RPC messages do not distinguish a deleted record from an inaccessible one.
+const rpcRecoveryMessages = new Map([
+	[
+		"List not found.",
+		"This shopping list is no longer available. Refresh your lists and try again.",
+	],
+	[
+		"Shopping list not found.",
+		"This shopping list is no longer available. Refresh your lists and try again.",
+	],
+	[
+		"Quick add item not found.",
+		"This Quick Add is no longer available. Refresh your Quick Adds and try again.",
+	],
 ]);
 
 export function getFriendlyErrorMessage(error, fallbackMessage) {
@@ -39,6 +56,10 @@ export function getFriendlyErrorMessage(error, fallbackMessage) {
 
 	if (error?.code === "42501") {
 		return "You do not have permission to perform this action.";
+	}
+
+	if (error?.code === "P0001" && rpcRecoveryMessages.has(error.message)) {
+		return rpcRecoveryMessages.get(error.message);
 	}
 
 	return fallbackMessage;
