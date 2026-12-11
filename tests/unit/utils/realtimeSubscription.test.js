@@ -1,0 +1,303 @@
+import { describe, expect, it } from "vitest";
+import { createRealtimeSubscription } from "@/app/_utils/realtimeSubscription";
+
+function setup() {
+	const channels = [];
+	const attached = new Set();
+	const removals = [];
+	const errors = [];
+	const timers = new Map();
+	let available = true;
+	let invalidations = 0;
+	let timerId = 0;
+	let failCreate = false;
+	let remove = async (channel) => {
+		attached.delete(channel);
+		channel.status?.("CLOSED");
+		return "ok";
+	};
+	const filter = {
+		schema: "public",
+		table: "items",
+		event: "*",
+		filter: "list_id=eq.test",
+	};
+	const supabase = {
+		channel(topic) {
+			if (failCreate) throw new Error("Setup failed");
+			const channel = {
+				topic,
+				on(event, options, callback) {
+					this.event = event;
+					this.filter = options;
+					this.change = callback;
+					return this;
+				},
+				subscribe(callback) {
+					this.status = callback;
+					return this;
+				},
+			};
+			channels.push(channel);
+			attached.add(channel);
+			return channel;
+		},
+		getChannels: () => [...attached],
+		removeChannel(channel) {
+			removals.push(channel);
+			return remove(channel);
+		},
+	};
+	const subscription = createRealtimeSubscription({
+		supabase,
+		topic: "bastet:items:test",
+		filter,
+		invalidate: () => {
+			invalidations += 1;
+		},
+		onError: (error) => errors.push(error),
+		canConnect: () => available,
+		setTimer: (callback, delay) => {
+			const id = ++timerId;
+			timers.set(id, { callback, delay });
+			return id;
+		},
+		clearTimer: (id) => timers.delete(id),
+	});
+	return {
+		subscription,
+		channels,
+		attached,
+		removals,
+		errors,
+		filter,
+		timers,
+		invalidations: () => invalidations,
+		setAvailable: (value) => {
+			available = value;
+		},
+		setRemove: (fn) => {
+			remove = fn;
+		},
+		setFailCreate: (value) => {
+			failCreate = value;
+		},
+		delay: () => [...timers.values()][0]?.delay,
+		async fireTimer() {
+			const [id, timer] = [...timers.entries()][0];
+			timers.delete(id);
+			timer.callback();
+			// Let the asynchronous removeChannel operation settle.
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		},
+	};
+}
+
+describe("createRealtimeSubscription", () => {
+	it("subscribes once with the requested filter and refreshes on changes", () => {
+		const s = setup();
+		s.subscription.resume();
+		s.subscription.resume();
+		expect(s.channels.length).toBe(1);
+		expect(s.channels[0].filter).toEqual(s.filter);
+		expect(s.channels[0].event).toBe("postgres_changes");
+		s.channels[0].status("SUBSCRIBED");
+		s.channels[0].status("SUBSCRIBED");
+		s.channels[0].change();
+		expect(s.invalidations()).toBe(3);
+		expect(s.timers.size).toBe(0);
+	});
+
+	it("replaces a closed channel and refreshes after the replacement joins", async () => {
+		const s = setup();
+		s.subscription.resume();
+		const first = s.channels[0];
+		first.status("SUBSCRIBED");
+		first.status("CLOSED");
+		first.status("CLOSED");
+		expect(s.errors.length).toBe(1);
+		expect(s.delay()).toBe(2000);
+		await s.fireTimer();
+		expect(s.channels.length).toBe(2);
+		expect(s.removals).toEqual([first]);
+		expect(s.attached.size).toBe(1);
+		expect(s.channels[1].topic === first.topic).toBe(false);
+		const before = s.invalidations();
+		first.change();
+		first.status("SUBSCRIBED");
+		first.status("CLOSED");
+		expect(s.invalidations()).toBe(before);
+		s.channels[1].status("SUBSCRIBED");
+		expect(s.invalidations()).toBe(before + 1);
+		expect(s.errors.length).toBe(1);
+	});
+
+	it("lets the SDK recover transient errors without replacing the channel", () => {
+		const s = setup();
+		s.subscription.resume();
+		const channel = s.channels[0];
+		channel.status("SUBSCRIBED");
+		const error = new Error("Connection interrupted");
+		channel.status("CHANNEL_ERROR", error);
+		channel.status("CHANNEL_ERROR", error);
+		expect(s.errors).toEqual([{ code: "CHANNEL_ERROR", cause: error }]);
+		expect(s.delay()).toBe(30000);
+		channel.status("SUBSCRIBED");
+		expect(s.timers.size).toBe(0);
+		expect(s.channels.length).toBe(1);
+		expect(s.invalidations()).toBe(3);
+	});
+
+	it("replaces a channel if a timeout persists beyond the recovery grace", async () => {
+		const s = setup();
+		s.subscription.resume();
+		s.channels[0].status("TIMED_OUT");
+		expect(s.delay()).toBe(30000);
+		await s.fireTimer();
+		expect(s.channels.length).toBe(2);
+		expect(s.attached.size).toBe(1);
+	});
+
+	it("recovers when the SDK never reports an initial status", async () => {
+		const s = setup();
+		s.subscription.resume();
+		expect(s.delay()).toBe(30000);
+		await s.fireTimer();
+		expect(s.channels.length).toBe(2);
+	});
+
+	it("backs off repeated closures and caps the delay", async () => {
+		const s = setup();
+		s.subscription.resume();
+		for (const delay of [2000, 4000, 8000, 16000, 30000, 30000]) {
+			s.channels.at(-1).status("CLOSED");
+			expect(s.delay()).toBe(delay);
+			await s.fireTimer();
+			expect(s.attached.size).toBe(1);
+		}
+		s.channels.at(-1).status("SUBSCRIBED");
+		s.channels.at(-1).status("CLOSED");
+		expect(s.delay()).toBe(2000);
+	});
+
+	it("defers initial subscription when offline or hidden", () => {
+		const s = setup();
+		s.setAvailable(false);
+		s.subscription.resume();
+		expect(s.channels.length).toBe(0);
+		expect(s.timers.size).toBe(0);
+		s.setAvailable(true);
+		s.subscription.resume();
+		expect(s.channels.length).toBe(1);
+	});
+
+	it("defers a scheduled replacement while offline and resumes later", async () => {
+		const s = setup();
+		s.subscription.resume();
+		s.channels[0].status("CLOSED");
+		s.setAvailable(false);
+		await s.fireTimer();
+		expect(s.channels.length).toBe(1);
+		expect(s.removals.length).toBe(0);
+		s.setAvailable(true);
+		s.subscription.resume();
+		s.subscription.resume();
+		expect(s.timers.size).toBe(1);
+		await s.fireTimer();
+		expect(s.channels.length).toBe(2);
+	});
+
+	it("cancels retry and ignores cleanup callbacks after disposal", () => {
+		const s = setup();
+		s.subscription.resume();
+		const channel = s.channels[0];
+		s.subscription.dispose();
+		channel.change();
+		channel.status("SUBSCRIBED");
+		channel.status("CLOSED");
+		s.subscription.resume();
+		s.subscription.dispose();
+		expect(s.timers.size).toBe(0);
+		expect(s.removals.length).toBe(1);
+		expect(s.errors.length).toBe(0);
+		expect(s.invalidations()).toBe(0);
+		expect(s.channels.length).toBe(1);
+	});
+
+	it("does not create a new channel if disposed while removal is pending", async () => {
+		const s = setup();
+		let finish;
+		s.setRemove(
+			() =>
+				new Promise((resolve) => {
+					finish = resolve;
+				}),
+		);
+		s.subscription.resume();
+		s.channels[0].status("CLOSED");
+		await s.fireTimer();
+		s.subscription.dispose();
+		finish("ok");
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(s.channels.length).toBe(1);
+		expect(s.removals.length).toBe(1);
+		expect(s.timers.size).toBe(0);
+	});
+
+	it("does not accumulate channels when removal fails", async () => {
+		const s = setup();
+		s.setRemove(async () => "timed out");
+		s.subscription.resume();
+		s.channels[0].status("CLOSED");
+		await s.fireTimer();
+		expect(s.channels.length).toBe(1);
+		expect(s.timers.size).toBe(1);
+		s.setRemove(async (channel) => {
+			s.attached.delete(channel);
+			return "ok";
+		});
+		await s.fireTimer();
+		expect(s.channels.length).toBe(2);
+		expect(s.attached.size).toBe(1);
+	});
+
+	it("handles rejected channel cleanup without an unhandled rejection", async () => {
+		const s = setup();
+		const error = new Error("Removal failed");
+		s.setRemove(async () => {
+			throw error;
+		});
+		s.subscription.resume();
+		s.channels[0].status("CLOSED");
+		await s.fireTimer();
+		expect(s.errors.at(-1)).toEqual({ code: "CHANNEL_ERROR", cause: error });
+		expect(s.channels.length).toBe(1);
+		expect(s.timers.size).toBe(1);
+	});
+
+	it("recovers from synchronous channel creation failures", async () => {
+		const s = setup();
+		s.setFailCreate(true);
+		s.subscription.resume();
+		expect(s.errors[0].code).toBe("CHANNEL_ERROR");
+		expect(s.delay()).toBe(2000);
+		s.setFailCreate(false);
+		await s.fireTimer();
+		expect(s.channels.length).toBe(1);
+	});
+
+	it("allows replacement when the SDK already removed the closed channel", async () => {
+		const s = setup();
+		s.subscription.resume();
+		const channel = s.channels[0];
+		s.attached.delete(channel);
+		s.setRemove(async () => "timed out");
+		channel.status("CLOSED");
+		await s.fireTimer();
+		expect(s.channels.length).toBe(2);
+		expect(s.attached.size).toBe(1);
+	});
+});
