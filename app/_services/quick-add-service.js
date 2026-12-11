@@ -52,6 +52,16 @@ export async function addQuickAddItem(supabase, item) {
 		.single();
 
 	if (error) {
+		if (
+			error.code === "P0001" &&
+			error.message === "Quantity must stay between 1 and 99."
+		) {
+			throw new Error(
+				"This item is already in your Quick Adds. Adding this quantity would exceed the maximum of 99.",
+				{ cause: error },
+			);
+		}
+
 		throwFriendlyDuplicateError(error);
 	}
 

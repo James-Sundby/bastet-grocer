@@ -11,7 +11,8 @@ import {
 	updateItem,
 	updateItemStatus,
 } from "../_services/item-service";
-import { addToast, getFriendlyErrorMessage } from "../components/atoms/toast";
+import { getFriendlyErrorMessage } from "../_utils/errorHandling";
+import { addToast } from "../components/atoms/toast";
 import { useSyncedCollection } from "./useSyncedCollection";
 
 export function useShoppingListPage({
@@ -140,11 +141,14 @@ export function useShoppingListPage({
 			});
 
 			return true;
-		} catch {
+		} catch (error) {
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't delete item",
-				message: `There was a problem removing ${removedItem.name} from your shopping list.`,
+				message: getFriendlyErrorMessage(
+					error,
+					`There was a problem removing ${removedItem.name} from your shopping list.`,
+				),
 				type: "error",
 			});
 
@@ -159,11 +163,14 @@ export function useShoppingListPage({
 			await sync.mutate(() => updateItemStatus(supabase, itemId, completed));
 			if (!sync.isCurrent()) return false;
 			return true;
-		} catch {
+		} catch (error) {
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't update item",
-				message: "There was a problem updating that item.",
+				message: getFriendlyErrorMessage(
+					error,
+					"There was a problem updating that item.",
+				),
 				type: "error",
 			});
 			return false;
@@ -264,11 +271,14 @@ export function useShoppingListPage({
 			});
 
 			return true;
-		} catch {
+		} catch (error) {
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't clear list",
-				message: "There was a problem clearing your shopping list.",
+				message: getFriendlyErrorMessage(
+					error,
+					"There was a problem clearing your shopping list.",
+				),
 				type: "error",
 			});
 
@@ -297,11 +307,14 @@ export function useShoppingListPage({
 			});
 
 			return true;
-		} catch {
+		} catch (error) {
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't clear checked items",
-				message: "There was a problem clearing checked items.",
+				message: getFriendlyErrorMessage(
+					error,
+					"There was a problem clearing checked items.",
+				),
 				type: "error",
 			});
 

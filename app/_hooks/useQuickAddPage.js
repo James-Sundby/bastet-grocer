@@ -9,7 +9,8 @@ import {
 	removeQuickAddItem,
 	updateQuickAddItem,
 } from "../_services/quick-add-service";
-import { addToast, getFriendlyErrorMessage } from "../components/atoms/toast";
+import { getFriendlyErrorMessage } from "../_utils/errorHandling";
+import { addToast } from "../components/atoms/toast";
 import { useSyncedCollection } from "./useSyncedCollection";
 
 export function useQuickAddPage({
@@ -102,11 +103,14 @@ export function useQuickAddPage({
 			});
 
 			return true;
-		} catch {
+		} catch (error) {
 			if (!sync.isCurrent()) return false;
 			notify({
 				title: "Couldn't delete quick add",
-				message: `There was a problem removing ${removedItem.name} from your quick adds.`,
+				message: getFriendlyErrorMessage(
+					error,
+					`There was a problem removing ${removedItem.name} from your quick adds.`,
+				),
 				type: "error",
 			});
 

@@ -9,6 +9,7 @@ import {
 	getLists,
 	renameList,
 } from "../_services/list-service";
+import { getFriendlyErrorMessage } from "../_utils/errorHandling";
 import { buildListUrl, resolveActiveList } from "../_utils/listSelection";
 import { addToast } from "../components/atoms/toast";
 import { useSyncedCollection } from "./useSyncedCollection";
@@ -206,8 +207,10 @@ export function useActiveGroceryList({
 
 			notify({
 				title: "Couldn't create list",
-				message:
-					error.message || "There was a problem creating your shopping list.",
+				message: getFriendlyErrorMessage(
+					error,
+					"There was a problem creating your shopping list.",
+				),
 				type: "error",
 			});
 
@@ -239,8 +242,10 @@ export function useActiveGroceryList({
 
 			notify({
 				title: "Couldn't rename list",
-				message:
-					error.message || "There was a problem renaming your shopping list.",
+				message: getFriendlyErrorMessage(
+					error,
+					"There was a problem renaming your shopping list.",
+				),
 				type: "error",
 			});
 
@@ -286,8 +291,10 @@ export function useActiveGroceryList({
 
 			notify({
 				title: "Couldn't delete list",
-				message:
-					error.message || "There was a problem deleting your shopping list.",
+				message: getFriendlyErrorMessage(
+					error,
+					"There was a problem deleting your shopping list.",
+				),
 				type: "error",
 			});
 

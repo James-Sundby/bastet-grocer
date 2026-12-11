@@ -15,37 +15,10 @@ const defaultTitleByType = {
 	warning: "Check this",
 };
 
-const friendlyErrorMessages = new Set([
-	"Item name is required.",
-	"List title is required.",
-	"Category is required.",
-	"Quantity must be a whole number between 1 and 99.",
-	"Quantity must stay between 1 and 99.",
-	"That item is already on this list.",
-	"That item is already in your quick adds.",
-	"Create or select a list before adding items.",
-	"Organization is required.",
-	"List ID is required.",
-	"This item is out of date. Refresh the list and try again.",
-	"Someone else changed or removed this item. Refresh the list and reopen the editor.",
-	"Item name must be 50 characters or less.",
-	"Note must be 120 characters or less.",
-	"Invalid category.",
-	"Quantity change must be -1 or 1.",
-]);
-
 function normalizeToastType(type) {
 	return String(type ?? "info")
 		.trim()
 		.toLowerCase();
-}
-
-export function getFriendlyErrorMessage(error, fallbackMessage) {
-	if (friendlyErrorMessages.has(error?.message)) {
-		return error.message;
-	}
-
-	return fallbackMessage;
 }
 
 export function addToast(setToasts, toast) {
