@@ -205,3 +205,15 @@ export function logError(operation, error) {
 		// Diagnostics must not replace the original failure or prevent recovery.
 	}
 }
+
+// Recovery diagnostics contain only fixed collection and lifecycle labels.
+export function logRealtimeEvent(operation, event) {
+	try {
+		if (operation !== "lists.realtime" && operation !== "items.realtime")
+			return;
+		if (event !== "RECONNECT_ATTEMPT" && event !== "RECONNECTED") return;
+		console.info("[Bastet Grocer]", { operation, event });
+	} catch {
+		// Diagnostics must not interrupt subscription recovery.
+	}
+}

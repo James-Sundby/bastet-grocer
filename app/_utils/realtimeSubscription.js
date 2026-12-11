@@ -10,6 +10,7 @@ export function createRealtimeSubscription({
 	filter,
 	invalidate,
 	onError,
+	onRecoveryEvent,
 	canConnect,
 	setTimer = setTimeout,
 	clearTimer = clearTimeout,
@@ -19,6 +20,7 @@ export function createRealtimeSubscription({
 	let timer = null;
 	let removing = false;
 	let retryDelay = RETRY_MIN_MS;
+	let recovering = false;
 
 	function cancelRetry() {
 		if (timer !== null) clearTimer(timer);
@@ -56,6 +58,7 @@ export function createRealtimeSubscription({
 	async function recover() {
 		if (!active || removing || !canConnect()) return;
 		if (current?.status === "SUBSCRIBED") return;
+		recovering = true;
 
 		if (current) {
 			const record = current;
@@ -78,6 +81,7 @@ export function createRealtimeSubscription({
 		if (!active || current || removing || !canConnect()) return;
 		const record = { channel: null, status: null, retired: false };
 		try {
+			if (recovering) onRecoveryEvent?.("RECONNECT_ATTEMPT");
 			record.channel = supabase.channel(`${topic}:${++subscriptionSequence}`);
 			current = record;
 			const isCurrent = () => active && current === record && !record.retired;
@@ -91,6 +95,10 @@ export function createRealtimeSubscription({
 						record.status = status;
 						cancelRetry();
 						retryDelay = RETRY_MIN_MS;
+						if (recovering) {
+							recovering = false;
+							onRecoveryEvent?.("RECONNECTED");
+						}
 						// A successful rejoin can follow missed events even if no failure
 						// status was observed by the application.
 						invalidate();
@@ -106,6 +114,7 @@ export function createRealtimeSubscription({
 					if (record.status === status) return;
 					const wasSubscribed = record.status === "SUBSCRIBED";
 					record.status = status;
+					recovering = true;
 					onError({ code: status, cause: error });
 					if (wasSubscribed && canConnect()) invalidate();
 					if (status === "CLOSED") {
@@ -118,6 +127,7 @@ export function createRealtimeSubscription({
 			// Also recover if the SDK never reports a subscription status.
 			if (record.status !== "SUBSCRIBED") scheduleRetry(RECOVERY_GRACE_MS);
 		} catch (error) {
+			recovering = true;
 			onError({ code: "CHANNEL_ERROR", cause: error });
 			record.retired = true;
 			record.status = "CHANNEL_ERROR";

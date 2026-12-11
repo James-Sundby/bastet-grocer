@@ -11,6 +11,9 @@ export function useSupabaseClient(session, orgId) {
 			process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
 			{
 				accessToken: () => getHouseholdAccessToken(session, orgId),
+				realtime: {
+					heartbeatIntervalMs: 15000,
+				},
 			},
 		);
 	}, [session, orgId]);

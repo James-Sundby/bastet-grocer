@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { logError } from "../_utils/logger";
+import { logError, logRealtimeEvent } from "../_utils/logger";
 import { createRealtimeSubscription } from "../_utils/realtimeSubscription";
 import { createRefreshCoordinator } from "../_utils/refreshCoordinator";
 
@@ -82,6 +82,8 @@ export function useSyncedCollection({
 					},
 					invalidate: coordinator.invalidate,
 					onError: (error) => logError(`${collectionName}.realtime`, error),
+					onRecoveryEvent: (event) =>
+						logRealtimeEvent(`${collectionName}.realtime`, event),
 					canConnect,
 				})
 			: null;

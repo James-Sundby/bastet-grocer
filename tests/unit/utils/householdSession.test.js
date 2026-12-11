@@ -80,10 +80,20 @@ describe("getHouseholdSessionStatus", () => {
 	});
 });
 
+// Synthetic JWTs for expiry scheduling only, not real signed credentials.
+function tokenWithLifetime(seconds) {
+	const payload = btoa(JSON.stringify({ exp: Date.now() / 1000 + seconds }))
+		.replace(/=/g, "")
+		.replace(/\+/g, "-")
+		.replace(/\//g, "_");
+	return `header.${payload}.signature`;
+}
+
 describe("getHouseholdAccessToken", () => {
 	it("requests a token for the intended organization", async () => {
-		const session = { getToken: vi.fn().mockResolvedValue("test-token") };
-		expect(await getHouseholdAccessToken(session, "org-a")).toBe("test-token");
+		const token = tokenWithLifetime(60);
+		const session = { getToken: vi.fn().mockResolvedValue(token) };
+		expect(await getHouseholdAccessToken(session, "org-a")).toBe(token);
 		expect(session.getToken).toHaveBeenCalledWith({ organizationId: "org-a" });
 	});
 
@@ -116,5 +126,120 @@ describe("getHouseholdAccessToken", () => {
 			}),
 		};
 		await expect(getHouseholdAccessToken(session, "org-a")).rejects.toBe(error);
+	});
+
+	it.each([20, 30, 0, -5])(
+		"refreshes a token with %s seconds left",
+		async (seconds) => {
+			const fresh = tokenWithLifetime(60);
+			const session = {
+				getToken: vi.fn(({ skipCache }) =>
+					Promise.resolve(skipCache ? fresh : tokenWithLifetime(seconds)),
+				),
+			};
+			expect(await getHouseholdAccessToken(session, "org-a")).toBe(fresh);
+			expect(session.getToken).toHaveBeenCalledWith({
+				organizationId: "org-a",
+				skipCache: true,
+			});
+			expect(session.getToken).toHaveBeenCalledTimes(2);
+		},
+	);
+
+	it.each([
+		"malformed",
+		"header.bm90LWpzb24.signature",
+		"header.e30.signature",
+	])("refreshes an unreadable expiry (%s)", async (token) => {
+		const fresh = tokenWithLifetime(60);
+		const session = {
+			getToken: vi.fn(({ skipCache }) =>
+				Promise.resolve(skipCache ? fresh : token),
+			),
+		};
+		expect(await getHouseholdAccessToken(session, "org-a")).toBe(fresh);
+	});
+
+	it.each([null, "malformed", tokenWithLifetime(5)])(
+		"rejects an unusable refreshed token",
+		async (fresh) => {
+			const session = {
+				getToken: vi.fn(({ skipCache }) =>
+					Promise.resolve(skipCache ? fresh : tokenWithLifetime(10)),
+				),
+			};
+			await expect(getHouseholdAccessToken(session, "org-a")).rejects.toThrow(
+				"Supabase access token is required.",
+			);
+		},
+	);
+
+	it("shares concurrent token requests for one household", async () => {
+		const fresh = tokenWithLifetime(60);
+		const session = {
+			getToken: vi.fn(({ skipCache }) =>
+				Promise.resolve(skipCache ? fresh : tokenWithLifetime(10)),
+			),
+		};
+		expect(
+			await Promise.all([
+				getHouseholdAccessToken(session, "org-a"),
+				getHouseholdAccessToken(session, "org-a"),
+			]),
+		).toEqual([fresh, fresh]);
+		expect(session.getToken).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps concurrent households separate", async () => {
+		const session = {
+			getToken: vi.fn().mockResolvedValue(tokenWithLifetime(60)),
+		};
+		await Promise.all([
+			getHouseholdAccessToken(session, "org-a"),
+			getHouseholdAccessToken(session, "org-b"),
+		]);
+		expect(session.getToken).toHaveBeenCalledWith({ organizationId: "org-a" });
+		expect(session.getToken).toHaveBeenCalledWith({ organizationId: "org-b" });
+		expect(session.getToken).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps concurrent sessions separate", async () => {
+		const first = {
+			getToken: vi.fn().mockResolvedValue(tokenWithLifetime(60)),
+		};
+		const second = {
+			getToken: vi.fn().mockResolvedValue(tokenWithLifetime(60)),
+		};
+		await Promise.all([
+			getHouseholdAccessToken(first, "org-a"),
+			getHouseholdAccessToken(second, "org-a"),
+		]);
+		expect(first.getToken).toHaveBeenCalledTimes(1);
+		expect(second.getToken).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not retain a completed token request", async () => {
+		const session = {
+			getToken: vi.fn().mockResolvedValue(tokenWithLifetime(60)),
+		};
+		await getHouseholdAccessToken(session, "org-a");
+		await getHouseholdAccessToken(session, "org-a");
+		expect(session.getToken).toHaveBeenCalledTimes(2);
+	});
+
+	it("releases failed refreshes and permits a later retry", async () => {
+		const error = new Error("test refresh failure");
+		const fresh = tokenWithLifetime(60);
+		let fail = true;
+		const session = {
+			getToken: vi.fn(async ({ skipCache }) => {
+				if (!skipCache) return tokenWithLifetime(10);
+				if (fail) throw error;
+				return fresh;
+			}),
+		};
+		await expect(getHouseholdAccessToken(session, "org-a")).rejects.toBe(error);
+		fail = false;
+		expect(await getHouseholdAccessToken(session, "org-a")).toBe(fresh);
 	});
 });
