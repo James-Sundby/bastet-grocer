@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createRealtimeSubscription } from "@/app/_utils/realtimeSubscription";
 
-function setup() {
+function setup({ trackRecovery = false, initialStatus } = {}) {
 	const channels = [];
 	const attached = new Set();
 	const removals = [];
 	const errors = [];
+	const recoveryEvents = [];
 	const timers = new Map();
 	let available = true;
 	let invalidations = 0;
@@ -35,6 +36,7 @@ function setup() {
 				},
 				subscribe(callback) {
 					this.status = callback;
+					if (initialStatus) callback(initialStatus);
 					return this;
 				},
 			};
@@ -56,6 +58,9 @@ function setup() {
 			invalidations += 1;
 		},
 		onError: (error) => errors.push(error),
+		onRecoveryEvent: trackRecovery
+			? (event) => recoveryEvents.push(event)
+			: undefined,
 		canConnect: () => available,
 		setTimer: (callback, delay) => {
 			const id = ++timerId;
@@ -70,6 +75,7 @@ function setup() {
 		attached,
 		removals,
 		errors,
+		recoveryEvents,
 		filter,
 		timers,
 		invalidations: () => invalidations,
@@ -299,5 +305,126 @@ describe("createRealtimeSubscription", () => {
 		await s.fireTimer();
 		expect(s.channels.length).toBe(2);
 		expect(s.attached.size).toBe(1);
+	});
+
+	it("ignores unknown SDK statuses without changing a healthy subscription", () => {
+		const s = setup({ trackRecovery: true });
+		s.subscription.resume();
+		const channel = s.channels[0];
+		channel.status("SUBSCRIBED");
+		channel.status("UNKNOWN_STATUS");
+		s.subscription.resume();
+		channel.change();
+		expect(s.errors).toEqual([]);
+		expect(s.recoveryEvents).toEqual([]);
+		expect(s.invalidations()).toBe(2);
+		expect(s.timers.size).toBe(0);
+		expect(s.channels.length).toBe(1);
+	});
+
+	it("reports replacement attempts and successful recovery only once per recovery", async () => {
+		const s = setup({ trackRecovery: true });
+		s.subscription.resume();
+		s.channels[0].status("SUBSCRIBED");
+		expect(s.recoveryEvents).toEqual([]);
+		s.channels[0].status("CLOSED");
+		await s.fireTimer();
+		expect(s.recoveryEvents).toEqual(["RECONNECT_ATTEMPT"]);
+		s.channels[1].status("SUBSCRIBED");
+		s.channels[1].status("SUBSCRIBED");
+		expect(s.recoveryEvents).toEqual(["RECONNECT_ATTEMPT", "RECONNECTED"]);
+	});
+
+	it("reports SDK recovery without claiming a replacement attempt occurred", () => {
+		const s = setup({ trackRecovery: true });
+		s.subscription.resume();
+		const channel = s.channels[0];
+		channel.status("SUBSCRIBED");
+		channel.status("CHANNEL_ERROR");
+		channel.status("SUBSCRIBED");
+		expect(s.recoveryEvents).toEqual(["RECONNECTED"]);
+		expect(s.channels.length).toBe(1);
+		expect(s.timers.size).toBe(0);
+	});
+
+	it("does not schedule an initial retry when subscription succeeds synchronously", () => {
+		const s = setup({ initialStatus: "SUBSCRIBED" });
+		s.subscription.resume();
+		expect(s.invalidations()).toBe(1);
+		expect(s.timers.size).toBe(0);
+		s.subscription.resume();
+		expect(s.channels.length).toBe(1);
+	});
+
+	it("waits for connectivity when it is lost during channel removal", async () => {
+		const s = setup();
+		let finish;
+		s.setRemove(
+			(channel) =>
+				new Promise((resolve) => {
+					finish = () => {
+						s.attached.delete(channel);
+						resolve("ok");
+					};
+				}),
+		);
+		s.subscription.resume();
+		s.channels[0].status("CLOSED");
+		await s.fireTimer();
+		s.subscription.resume();
+		expect(s.channels.length).toBe(1);
+		s.setAvailable(false);
+		finish();
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(s.channels.length).toBe(1);
+		expect(s.attached.size).toBe(0);
+		expect(s.timers.size).toBe(0);
+		s.setAvailable(true);
+		s.subscription.resume();
+		expect(s.channels.length).toBe(2);
+		expect(s.attached.size).toBe(1);
+	});
+
+	it.each(["timeout", "rejection"])(
+		"does not report a late cleanup %s after disposal",
+		(outcome) => {
+			const s = setup({ trackRecovery: true });
+			let finish;
+			s.setRemove(
+				() =>
+					new Promise((resolve, reject) => {
+						finish = () => {
+							if (outcome === "rejection") reject(new Error("Removal failed"));
+							else resolve("timed out");
+						};
+					}),
+			);
+			s.subscription.resume();
+			s.subscription.dispose();
+			finish();
+			return Promise.resolve().then(() => {
+				expect(s.errors).toEqual([]);
+				expect(s.recoveryEvents).toEqual([]);
+				expect(s.timers.size).toBe(0);
+				expect(s.channels.length).toBe(1);
+			});
+		},
+	);
+
+	it("resumes the grace period after a transient failure while offline", async () => {
+		const s = setup();
+		s.subscription.resume();
+		const channel = s.channels[0];
+		channel.status("SUBSCRIBED");
+		s.setAvailable(false);
+		channel.status("CHANNEL_ERROR");
+		expect(s.invalidations()).toBe(1);
+		expect(s.timers.size).toBe(0);
+		s.setAvailable(true);
+		s.subscription.resume();
+		expect(s.delay()).toBe(30000);
+		await s.fireTimer();
+		expect(s.channels.length).toBe(2);
 	});
 });

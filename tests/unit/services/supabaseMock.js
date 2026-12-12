@@ -7,6 +7,7 @@ export function createSupabaseMock({ data = null, error = null } = {}) {
 		delete: vi.fn().mockReturnThis(),
 		insert: vi.fn().mockReturnThis(),
 		update: vi.fn().mockReturnThis(),
+		upsert: vi.fn().mockReturnThis(),
 		select: vi.fn().mockReturnThis(),
 		eq: vi.fn().mockReturnThis(),
 		order: vi.fn().mockReturnThis(),

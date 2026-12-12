@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
 	createList,
 	deleteList,
+	ensureDefaultList,
+	getLists,
 	loadHouseholdLists,
 	renameList,
 } from "@/app/_services/list-service";
@@ -27,7 +29,13 @@ describe("renameList", () => {
 		expect(await renameList(supabase, row.id, " Groceries ")).toEqual(
 			mappedRow,
 		);
-		expect(query.update).toHaveBeenCalledWith({ title: "Groceries" });
+		expect(supabase.from).toHaveBeenCalledExactlyOnceWith("lists");
+		expect(query.update).toHaveBeenCalledExactlyOnceWith({
+			title: "Groceries",
+		});
+		expect(query.select).toHaveBeenCalledExactlyOnceWith(
+			"id, title, created_at, updated_at",
+		);
 		expect(query.eq).toHaveBeenCalledWith("id", row.id);
 		expect(query.maybeSingle).toHaveBeenCalledTimes(1);
 	});
@@ -54,7 +62,17 @@ describe("renameList", () => {
 describe("createList", () => {
 	it("keeps successful creation unchanged", async () => {
 		const { supabase, query } = createSupabaseMock({ data: row });
-		expect(await createList(supabase, "org-1", row.title)).toEqual(mappedRow);
+		expect(await createList(supabase, "org-1", " Groceries ")).toEqual(
+			mappedRow,
+		);
+		expect(supabase.from).toHaveBeenCalledExactlyOnceWith("lists");
+		expect(query.insert).toHaveBeenCalledExactlyOnceWith({
+			org_id: "org-1",
+			title: row.title,
+		});
+		expect(query.select).toHaveBeenCalledExactlyOnceWith(
+			"id, title, created_at, updated_at",
+		);
 		expect(query.single).toHaveBeenCalledTimes(1);
 	});
 });
@@ -181,5 +199,137 @@ describe("loadHouseholdLists", () => {
 		await expect(
 			loadHouseholdLists(supabase, "org-a", () => true),
 		).rejects.toThrow("No household shopping lists are available.");
+	});
+});
+
+const columns = "id, title, created_at, updated_at";
+const unexpected = { code: "XX000", message: "Private database details" };
+
+describe("getLists", () => {
+	it("scopes reads to the organization and returns mapped rows in query order", async () => {
+		const second = { ...row, id: "list-2", title: "Weekly shop" };
+		const { supabase, query, response } = createSupabaseMock({
+			data: [row, second],
+		});
+		query.order.mockResolvedValueOnce(response);
+		expect(await getLists(supabase, "org-1")).toEqual([
+			mappedRow,
+			{ ...mappedRow, id: "list-2", title: "Weekly shop" },
+		]);
+		expect(supabase.from).toHaveBeenCalledExactlyOnceWith("lists");
+		expect(query.select).toHaveBeenCalledExactlyOnceWith(columns);
+		expect(query.eq).toHaveBeenCalledExactlyOnceWith("org_id", "org-1");
+		expect(query.order).toHaveBeenCalledExactlyOnceWith("created_at", {
+			ascending: true,
+		});
+	});
+
+	it("returns an empty array when the household has no lists", async () => {
+		const { supabase, query, response } = createSupabaseMock({ data: [] });
+		query.order.mockResolvedValueOnce(response);
+		expect(await getLists(supabase, "org-1")).toEqual([]);
+	});
+
+	it("preserves database read errors", async () => {
+		const { supabase, query, response } = createSupabaseMock({
+			error: unexpected,
+		});
+		query.order.mockResolvedValueOnce(response);
+		await expect(getLists(supabase, "org-1")).rejects.toBe(unexpected);
+	});
+});
+
+describe("list mutation contracts", () => {
+	it("uses the default title when none is supplied", async () => {
+		const { supabase, query } = createSupabaseMock({
+			data: { ...row, title: "Shopping List" },
+		});
+		expect(await createList(supabase, "org-1")).toEqual({
+			...mappedRow,
+			title: "Shopping List",
+		});
+		expect(query.insert).toHaveBeenCalledExactlyOnceWith({
+			org_id: "org-1",
+			title: "Shopping List",
+		});
+	});
+
+	it("preserves a database creation failure", async () => {
+		const { supabase } = createSupabaseMock({ error: unexpected });
+		await expect(createList(supabase, "org-1", row.title)).rejects.toBe(
+			unexpected,
+		);
+	});
+
+	it("returns the deleted list ID from the RPC", async () => {
+		const { supabase, query } = createSupabaseMock();
+		supabase.rpc.mockResolvedValueOnce({ data: row.id, error: null });
+		expect(await deleteList(supabase, row.id)).toBe(row.id);
+		expect(supabase.rpc).toHaveBeenCalledExactlyOnceWith(
+			"delete_grocery_list",
+			{ p_list_id: row.id },
+		);
+		expect(query.delete).not.toHaveBeenCalled();
+		expect(supabase.from).not.toHaveBeenCalled();
+	});
+
+	it("rejects a missing deletion result", async () => {
+		const { supabase } = createSupabaseMock();
+		supabase.rpc.mockResolvedValueOnce({ data: null, error: null });
+		await expect(deleteList(supabase, row.id)).rejects.toThrow(
+			"Shopping list could not be deleted.",
+		);
+	});
+
+	it("maps the default list returned by the initialization RPC", async () => {
+		const { supabase, query } = createSupabaseMock({ data: row });
+		expect(await ensureDefaultList(supabase)).toEqual(mappedRow);
+		expect(supabase.rpc).toHaveBeenCalledExactlyOnceWith("ensure_default_list");
+		expect(query.single).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("missing list identifiers", () => {
+	it.each([
+		[
+			"read",
+			(client) => getLists(client, null),
+			"Organization ID is required.",
+		],
+		[
+			"create",
+			(client) => createList(client, null, row.title),
+			"Organization ID is required.",
+		],
+		[
+			"rename",
+			(client) => renameList(client, null, row.title),
+			"List ID is required.",
+		],
+		["delete", (client) => deleteList(client, null), "List ID is required."],
+	])(
+		"rejects %s before contacting the database",
+		async (_label, operation, message) => {
+			const { supabase } = createSupabaseMock();
+			await expect(operation(supabase)).rejects.toThrow(message);
+			expect(supabase.from).not.toHaveBeenCalled();
+			expect(supabase.rpc).not.toHaveBeenCalled();
+		},
+	);
+});
+
+describe("household initialization reload", () => {
+	it("preserves a failed reload after a successful initialization", async () => {
+		const { supabase, query } = initializationMock([
+			{ data: [], error: null },
+			{ data: null, error: unexpected },
+		]);
+		await expect(
+			loadHouseholdLists(supabase, "org-a", () => true),
+		).rejects.toBe(unexpected);
+		expect(supabase.rpc).toHaveBeenCalledExactlyOnceWith("ensure_default_list");
+		expect(query.eq).toHaveBeenCalledTimes(2);
+		expect(query.eq).toHaveBeenNthCalledWith(1, "org_id", "org-a");
+		expect(query.eq).toHaveBeenNthCalledWith(2, "org_id", "org-a");
 	});
 });

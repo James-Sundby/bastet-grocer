@@ -84,10 +84,10 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 
 | Service | Behaviour under test |
 | --- | --- |
-| `item-service.js` | Duplicate names, missing or unavailable rows, quantity errors, stale edits and successful responses |
-| `quick-add-service.js` | Combined quantity overflow, duplicate names, missing rows, stale edits and successful responses |
-| `list-service.js` | List title validation before writes, list renaming, unavailable rows, error propagation and default-list initialization/disposal guards |
-| `item-category-preference-service.js` | Reject malformed names and invalid categories before contacting Supabase |
+| `item-service.js` | Household/list-scoped reads, row mapping, normalized RPC payloads, item edits, completion and quantity changes, bulk deletion, stale edits and database errors |
+| `quick-add-service.js` | User-scoped reads, nullable field mapping, normalized mutation payloads, quantity and duplicate errors, stale edits and transfer to the selected shopping list |
+| `list-service.js` | Household-scoped reads, creation and rename payloads, deletion RPC results, validation, errors and default-list initialization/disposal guards |
+| `item-category-preference-service.js` | Household-scoped reads, normalized preference keys, composite upsert conflict target, returned fields, validation and database errors |
 
 The shared `supabaseMock.js` provides mocked Supabase query builders. These tests verify JavaScript service behaviour without network access; they do not verify actual PostgreSQL constraints, RPC semantics or RLS policies.
 
@@ -228,7 +228,7 @@ First try a clean install with the committed lockfile: `npm ci --include=dev --i
 | Layer | Tool | Status |
 | --- | --- | --- |
 | JavaScript unit tests | Vitest | Implemented |
-| Mocked service unit tests | Vitest | Implemented; additional service cases needed |
+| Mocked service unit tests | Vitest | Implemented; query contracts and success/failure paths covered |
 | Coverage reporting | Vitest | Implemented (utilities and services) |
 | React components and hooks | React Testing Library / Vitest | Planned |
 | Database functions, constraints and RLS | pgTAP / local Supabase | Implemented; verify against current local migrations |

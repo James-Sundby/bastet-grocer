@@ -3,6 +3,7 @@ import {
 	addQuickAddItem,
 	addQuickAddToShoppingList,
 	changeQuickAddQuantity,
+	getQuickAddItems,
 	removeQuickAddItem,
 	updateQuickAddItem,
 } from "@/app/_services/quick-add-service";
@@ -90,7 +91,10 @@ describe("removeQuickAddItem", () => {
 	it("returns the removed item ID", async () => {
 		const { supabase, query } = createSupabaseMock({ data: { id: row.id } });
 		expect(await removeQuickAddItem(supabase, row.id)).toBe(row.id);
-		expect(query.eq).toHaveBeenCalledWith("id", row.id);
+		expect(supabase.from).toHaveBeenCalledExactlyOnceWith("quick_add_items");
+		expect(query.delete).toHaveBeenCalledTimes(1);
+		expect(query.eq).toHaveBeenCalledExactlyOnceWith("id", row.id);
+		expect(query.select).toHaveBeenCalledExactlyOnceWith("id");
 		expect(query.maybeSingle).toHaveBeenCalledTimes(1);
 	});
 	it("explains a zero-row result without claiming the item was deleted", async () => {
@@ -146,7 +150,18 @@ describe("updateQuickAddItem", () => {
 		expect(
 			await updateQuickAddItem(supabase, row.id, item, row.updated_at),
 		).toEqual({ ...item, id: row.id, updatedAt: row.updated_at });
+		expect(supabase.from).toHaveBeenCalledExactlyOnceWith("quick_add_items");
+		expect(query.update).toHaveBeenCalledExactlyOnceWith({
+			...item,
+			name_key: "cheese",
+		});
+		expect(query.eq).toHaveBeenCalledTimes(2);
+		expect(query.eq).toHaveBeenCalledWith("id", row.id);
 		expect(query.eq).toHaveBeenCalledWith("updated_at", row.updated_at);
+		expect(query.select).toHaveBeenCalledExactlyOnceWith(
+			"id, name, quantity, category, note, updated_at",
+		);
+		expect(query.maybeSingle).toHaveBeenCalledTimes(1);
 	});
 	it("rejects a missing edit timestamp before contacting the database", async () => {
 		const { supabase } = createSupabaseMock();
@@ -246,5 +261,220 @@ describe("quantity RPC contracts", () => {
 		expect(getFriendlyErrorMessage(error, fallback)).toBe(
 			"This item is already on your shopping list. Adding this quantity would exceed the maximum of 99.",
 		);
+	});
+});
+
+const columns = "id, name, quantity, category, note, updated_at";
+const mappedRow = { ...item, id: row.id, updatedAt: row.updated_at };
+
+describe("getQuickAddItems", () => {
+	it("scopes reads to the user and maps nullable fields", async () => {
+		const second = {
+			...row,
+			id: "quick-2",
+			name: "Milk",
+			note: null,
+			updated_at: null,
+		};
+		const { supabase, query, response } = createSupabaseMock({
+			data: [{ ...row, note: "For lunch" }, second],
+		});
+		query.order.mockReturnValueOnce(query).mockResolvedValueOnce(response);
+		expect(await getQuickAddItems(supabase, "user-1")).toEqual([
+			{ ...mappedRow, note: "For lunch" },
+			{ ...mappedRow, id: "quick-2", name: "Milk", note: "", updatedAt: null },
+		]);
+		expect(supabase.from).toHaveBeenCalledExactlyOnceWith("quick_add_items");
+		expect(query.select).toHaveBeenCalledExactlyOnceWith(columns);
+		expect(query.eq).toHaveBeenCalledExactlyOnceWith("user_id", "user-1");
+		expect(query.order).toHaveBeenCalledTimes(2);
+		expect(query.order).toHaveBeenNthCalledWith(1, "category", {
+			ascending: true,
+		});
+		expect(query.order).toHaveBeenNthCalledWith(2, "name", { ascending: true });
+	});
+
+	it("returns an empty collection", async () => {
+		const { supabase, query, response } = createSupabaseMock({ data: [] });
+		query.order.mockReturnValueOnce(query).mockResolvedValueOnce(response);
+		expect(await getQuickAddItems(supabase, "user-1")).toEqual([]);
+	});
+
+	it("preserves a database read error", async () => {
+		const { supabase, query, response } = createSupabaseMock({
+			error: unexpected,
+		});
+		query.order.mockReturnValueOnce(query).mockResolvedValueOnce(response);
+		await expect(getQuickAddItems(supabase, "user-1")).rejects.toBe(unexpected);
+	});
+
+	it("requires a user ID before querying", async () => {
+		const { supabase } = createSupabaseMock();
+		await expect(getQuickAddItems(supabase, null)).rejects.toThrow(
+			"User ID is required.",
+		);
+		expect(supabase.from).not.toHaveBeenCalled();
+	});
+});
+
+describe("Quick Add RPC and mutation contracts", () => {
+	it("normalizes the add payload before invoking the RPC", async () => {
+		const { supabase, query } = createSupabaseMock({
+			data: { ...row, action: "created" },
+		});
+		expect(
+			await addQuickAddItem(supabase, {
+				name: " Cheese ",
+				quantity: " 01 ",
+				category: " DAIRY ",
+				note: null,
+			}),
+		).toEqual({ ...mappedRow, action: "created" });
+		expect(supabase.rpc).toHaveBeenCalledExactlyOnceWith(
+			"add_or_increment_quick_add_item",
+			{
+				p_name: "Cheese",
+				p_quantity: 1,
+				p_category: "dairy",
+				p_note: "",
+			},
+		);
+		expect(query.single).toHaveBeenCalledTimes(1);
+	});
+
+	it("translates a duplicate error from the add RPC", async () => {
+		const error = { code: "23505", message: "Private constraint details" };
+		const { supabase } = createSupabaseMock({ error });
+		await expect(addQuickAddItem(supabase, item)).rejects.toMatchObject({
+			message: duplicateMessage,
+			cause: error,
+		});
+	});
+
+	it("normalizes the edit payload without writing protected fields", async () => {
+		const { supabase, query } = createSupabaseMock({
+			data: { ...row, note: "For lunch" },
+		});
+		expect(
+			await updateQuickAddItem(
+				supabase,
+				row.id,
+				{
+					...item,
+					name: " Cheese ",
+					quantity: "01",
+					category: " DAIRY ",
+					note: " For lunch ",
+					user_id: "other",
+					created_at: "ignored",
+				},
+				row.updated_at,
+			),
+		).toEqual({ ...mappedRow, note: "For lunch" });
+		expect(query.update).toHaveBeenCalledExactlyOnceWith({
+			name: "Cheese",
+			name_key: "cheese",
+			quantity: 1,
+			category: "dairy",
+			note: "For lunch",
+		});
+	});
+
+	it("sends the selected Quick Add to the specified list and maps the returned grocery item", async () => {
+		const { supabase, query } = createSupabaseMock({
+			data: {
+				...row,
+				id: "shopping-item-1",
+				quantity: 4,
+				completed: false,
+				note: null,
+			},
+		});
+		expect(await addQuickAddToShoppingList(supabase, row.id, "list-2")).toEqual(
+			{ ...mappedRow, id: "shopping-item-1", quantity: 4, completed: false },
+		);
+		expect(supabase.rpc).toHaveBeenCalledExactlyOnceWith(
+			"add_quick_add_to_list",
+			{ p_quick_add_id: row.id, p_list_id: "list-2" },
+		);
+		expect(query.single).toHaveBeenCalledTimes(1);
+		expect(supabase.from).not.toHaveBeenCalled();
+	});
+
+	it("passes a decrement to the quantity RPC", async () => {
+		const { supabase, query } = createSupabaseMock({
+			data: { id: row.id, quantity: 1 },
+		});
+		expect(await changeQuickAddQuantity(supabase, row.id, -1)).toEqual({
+			id: row.id,
+			quantity: 1,
+		});
+		expect(supabase.rpc).toHaveBeenCalledExactlyOnceWith(
+			"change_quick_add_quantity",
+			{ p_item_id: row.id, p_delta: -1 },
+		);
+		expect(query.single).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not translate a matching legacy message with an unrelated SQLSTATE", async () => {
+		const error = { ...quantityError, code: "42501" };
+		const { supabase } = createSupabaseMock({ error });
+		await expect(changeQuickAddQuantity(supabase, row.id, 1)).rejects.toBe(
+			error,
+		);
+	});
+
+	it("does not translate a different P0001 quantity error", async () => {
+		const error = { code: "P0001", message: "Other database rule" };
+		const { supabase } = createSupabaseMock({ error });
+		await expect(changeQuickAddQuantity(supabase, row.id, 1)).rejects.toBe(
+			error,
+		);
+	});
+});
+
+describe("missing Quick Add mutation identifiers", () => {
+	it.each([
+		[
+			"remove",
+			(client) => removeQuickAddItem(client, null),
+			"Item ID is required.",
+		],
+		[
+			"quantity",
+			(client) => changeQuickAddQuantity(client, null, 1),
+			"Item ID is required.",
+		],
+		[
+			"edit",
+			(client) => updateQuickAddItem(client, null, item, row.updated_at),
+			"Item ID is required.",
+		],
+		[
+			"transfer without Quick Add",
+			(client) => addQuickAddToShoppingList(client, null, "list-1"),
+			"Quick add ID is required.",
+		],
+		[
+			"transfer without list",
+			(client) => addQuickAddToShoppingList(client, row.id, null),
+			"List ID is required.",
+		],
+	])(
+		"rejects %s before contacting the database",
+		async (_label, operation, message) => {
+			const { supabase } = createSupabaseMock();
+			await expect(operation(supabase)).rejects.toThrow(message);
+			expect(supabase.from).not.toHaveBeenCalled();
+			expect(supabase.rpc).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each([0, 2, -2, "1"])("rejects invalid delta %s", async (delta) => {
+		const { supabase } = createSupabaseMock();
+		await expect(
+			changeQuickAddQuantity(supabase, row.id, delta),
+		).rejects.toThrow("Quantity change must be -1 or 1.");
+		expect(supabase.rpc).not.toHaveBeenCalled();
 	});
 });
