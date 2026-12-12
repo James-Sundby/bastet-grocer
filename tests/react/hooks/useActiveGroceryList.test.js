@@ -90,14 +90,12 @@ describe("useActiveGroceryList", () => {
 			expect.any(Function),
 		);
 		const [channel] = props.supabase.getChannels();
+		expect(props.supabase.channel).toHaveBeenCalledWith("bastet:lists:org-a", {
+			config: { private: true },
+		});
 		expect(channel.on).toHaveBeenCalledWith(
-			"postgres_changes",
-			{
-				schema: "public",
-				table: "lists",
-				event: "*",
-				filter: "org_id=eq.org-a",
-			},
+			"broadcast",
+			{ event: "changed" },
 			expect.any(Function),
 		);
 	});

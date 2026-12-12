@@ -13,8 +13,7 @@ export function useSyncedCollection({
 	initialRows = null,
 	loadRows,
 	loadErrorMessage,
-	realtimeTable = null,
-	realtimeFilter = null,
+	realtimeTopic = null,
 	pollInterval = 30000,
 }) {
 	const sessionRef = useRef(null);
@@ -70,16 +69,10 @@ export function useSyncedCollection({
 		const canConnect = () =>
 			document.visibilityState === "visible" && navigator.onLine !== false;
 
-		const subscription = realtimeTable
+		const subscription = realtimeTopic
 			? createRealtimeSubscription({
 					supabase,
-					topic: `bastet:${realtimeTable}:${queryKey}`,
-					filter: {
-						schema: "public",
-						table: realtimeTable,
-						event: "*",
-						...(realtimeFilter ? { filter: realtimeFilter } : {}),
-					},
+					topic: realtimeTopic,
 					invalidate: coordinator.invalidate,
 					onError: (error) => logError(`${collectionName}.realtime`, error),
 					onRecoveryEvent: (event) =>
@@ -128,8 +121,7 @@ export function useSyncedCollection({
 		queryKey,
 		loadRows,
 		loadErrorMessage,
-		realtimeTable,
-		realtimeFilter,
+		realtimeTopic,
 		pollInterval,
 	]);
 

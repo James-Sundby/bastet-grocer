@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createRealtimeSubscription } from "@/app/_utils/realtimeSubscription";
 
-function setup({ trackRecovery = false, initialStatus } = {}) {
+function setup({
+	trackRecovery = false,
+	initialStatus,
+	setAuth = async () => {},
+} = {}) {
 	const channels = [];
 	const attached = new Set();
 	const removals = [];
@@ -17,17 +21,13 @@ function setup({ trackRecovery = false, initialStatus } = {}) {
 		channel.status?.("CLOSED");
 		return "ok";
 	};
-	const filter = {
-		schema: "public",
-		table: "items",
-		event: "*",
-		filter: "list_id=eq.test",
-	};
 	const supabase = {
-		channel(topic) {
+		realtime: { setAuth },
+		channel(topic, options) {
 			if (failCreate) throw new Error("Setup failed");
 			const channel = {
 				topic,
+				options,
 				on(event, options, callback) {
 					this.event = event;
 					this.filter = options;
@@ -53,7 +53,6 @@ function setup({ trackRecovery = false, initialStatus } = {}) {
 	const subscription = createRealtimeSubscription({
 		supabase,
 		topic: "bastet:items:test",
-		filter,
 		invalidate: () => {
 			invalidations += 1;
 		},
@@ -76,7 +75,6 @@ function setup({ trackRecovery = false, initialStatus } = {}) {
 		removals,
 		errors,
 		recoveryEvents,
-		filter,
 		timers,
 		invalidations: () => invalidations,
 		setAvailable: (value) => {
@@ -102,13 +100,15 @@ function setup({ trackRecovery = false, initialStatus } = {}) {
 }
 
 describe("createRealtimeSubscription", () => {
-	it("subscribes once with the requested filter and refreshes on changes", () => {
+	it("subscribes once to a private topic and refreshes on invalidation", async () => {
 		const s = setup();
-		s.subscription.resume();
-		s.subscription.resume();
+		await s.subscription.resume();
+		await s.subscription.resume();
 		expect(s.channels.length).toBe(1);
-		expect(s.channels[0].filter).toEqual(s.filter);
-		expect(s.channels[0].event).toBe("postgres_changes");
+		expect(s.channels[0].topic).toBe("bastet:items:test");
+		expect(s.channels[0].options).toEqual({ config: { private: true } });
+		expect(s.channels[0].filter).toEqual({ event: "changed" });
+		expect(s.channels[0].event).toBe("broadcast");
 		s.channels[0].status("SUBSCRIBED");
 		s.channels[0].status("SUBSCRIBED");
 		s.channels[0].change();
@@ -116,9 +116,56 @@ describe("createRealtimeSubscription", () => {
 		expect(s.timers.size).toBe(0);
 	});
 
+	it("does not join after disposal while Clerk authorization is pending", async () => {
+		let done;
+		const s = setup({
+			setAuth: () =>
+				new Promise((resolve) => {
+					done = resolve;
+				}),
+		});
+		const joining = s.subscription.resume();
+		await s.subscription.resume();
+		expect(s.channels).toHaveLength(0);
+		s.subscription.dispose();
+		done();
+		await joining;
+		expect(s.channels).toHaveLength(0);
+		expect(s.timers.size).toBe(0);
+	});
+	it("retries authorization without opening a public channel", async () => {
+		let first = true;
+		const s = setup({
+			setAuth: async () => {
+				if (first) {
+					first = false;
+					throw new Error("Unavailable");
+				}
+			},
+		});
+		await s.subscription.resume();
+		expect(s.channels).toHaveLength(0);
+		expect(s.delay()).toBe(2000);
+		await s.fireTimer();
+		expect(s.channels[0].options.config.private).toBe(true);
+	});
+
+	it("waits for a previous channel to leave the same private topic", async () => {
+		const s = setup();
+		const leaving = { topic: "realtime:bastet:items:test" };
+		s.attached.add(leaving);
+		await s.subscription.resume();
+		expect(s.channels).toHaveLength(0);
+		expect(s.delay()).toBe(2000);
+		s.attached.delete(leaving);
+		await s.fireTimer();
+		expect(s.channels).toHaveLength(1);
+		expect(s.channels[0].topic).toBe("bastet:items:test");
+	});
+
 	it("replaces a closed channel and refreshes after the replacement joins", async () => {
 		const s = setup();
-		s.subscription.resume();
+		await s.subscription.resume();
 		const first = s.channels[0];
 		first.status("SUBSCRIBED");
 		first.status("CLOSED");
@@ -129,7 +176,7 @@ describe("createRealtimeSubscription", () => {
 		expect(s.channels.length).toBe(2);
 		expect(s.removals).toEqual([first]);
 		expect(s.attached.size).toBe(1);
-		expect(s.channels[1].topic === first.topic).toBe(false);
+		expect(s.channels[1].topic).toBe(first.topic);
 		const before = s.invalidations();
 		first.change();
 		first.status("SUBSCRIBED");
@@ -140,9 +187,9 @@ describe("createRealtimeSubscription", () => {
 		expect(s.errors.length).toBe(1);
 	});
 
-	it("lets the SDK recover transient errors without replacing the channel", () => {
+	it("lets the SDK recover transient errors without replacing the channel", async () => {
 		const s = setup();
-		s.subscription.resume();
+		await s.subscription.resume();
 		const channel = s.channels[0];
 		channel.status("SUBSCRIBED");
 		const error = new Error("Connection interrupted");
@@ -158,7 +205,7 @@ describe("createRealtimeSubscription", () => {
 
 	it("replaces a channel if a timeout persists beyond the recovery grace", async () => {
 		const s = setup();
-		s.subscription.resume();
+		await s.subscription.resume();
 		s.channels[0].status("TIMED_OUT");
 		expect(s.delay()).toBe(30000);
 		await s.fireTimer();
@@ -168,7 +215,7 @@ describe("createRealtimeSubscription", () => {
 
 	it("recovers when the SDK never reports an initial status", async () => {
 		const s = setup();
-		s.subscription.resume();
+		await s.subscription.resume();
 		expect(s.delay()).toBe(30000);
 		await s.fireTimer();
 		expect(s.channels.length).toBe(2);
@@ -176,7 +223,7 @@ describe("createRealtimeSubscription", () => {
 
 	it("backs off repeated closures and caps the delay", async () => {
 		const s = setup();
-		s.subscription.resume();
+		await s.subscription.resume();
 		for (const delay of [2000, 4000, 8000, 16000, 30000, 30000]) {
 			s.channels.at(-1).status("CLOSED");
 			expect(s.delay()).toBe(delay);
@@ -188,42 +235,42 @@ describe("createRealtimeSubscription", () => {
 		expect(s.delay()).toBe(2000);
 	});
 
-	it("defers initial subscription when offline or hidden", () => {
+	it("defers initial subscription when offline or hidden", async () => {
 		const s = setup();
 		s.setAvailable(false);
-		s.subscription.resume();
+		await s.subscription.resume();
 		expect(s.channels.length).toBe(0);
 		expect(s.timers.size).toBe(0);
 		s.setAvailable(true);
-		s.subscription.resume();
+		await s.subscription.resume();
 		expect(s.channels.length).toBe(1);
 	});
 
 	it("defers a scheduled replacement while offline and resumes later", async () => {
 		const s = setup();
-		s.subscription.resume();
+		await s.subscription.resume();
 		s.channels[0].status("CLOSED");
 		s.setAvailable(false);
 		await s.fireTimer();
 		expect(s.channels.length).toBe(1);
 		expect(s.removals.length).toBe(0);
 		s.setAvailable(true);
-		s.subscription.resume();
-		s.subscription.resume();
+		await s.subscription.resume();
+		await s.subscription.resume();
 		expect(s.timers.size).toBe(1);
 		await s.fireTimer();
 		expect(s.channels.length).toBe(2);
 	});
 
-	it("cancels retry and ignores cleanup callbacks after disposal", () => {
+	it("cancels retry and ignores cleanup callbacks after disposal", async () => {
 		const s = setup();
-		s.subscription.resume();
+		await s.subscription.resume();
 		const channel = s.channels[0];
 		s.subscription.dispose();
 		channel.change();
 		channel.status("SUBSCRIBED");
 		channel.status("CLOSED");
-		s.subscription.resume();
+		await s.subscription.resume();
 		s.subscription.dispose();
 		expect(s.timers.size).toBe(0);
 		expect(s.removals.length).toBe(1);
@@ -241,7 +288,7 @@ describe("createRealtimeSubscription", () => {
 					finish = resolve;
 				}),
 		);
-		s.subscription.resume();
+		await s.subscription.resume();
 		s.channels[0].status("CLOSED");
 		await s.fireTimer();
 		s.subscription.dispose();
@@ -256,7 +303,7 @@ describe("createRealtimeSubscription", () => {
 	it("does not accumulate channels when removal fails", async () => {
 		const s = setup();
 		s.setRemove(async () => "timed out");
-		s.subscription.resume();
+		await s.subscription.resume();
 		s.channels[0].status("CLOSED");
 		await s.fireTimer();
 		expect(s.channels.length).toBe(1);
@@ -276,7 +323,7 @@ describe("createRealtimeSubscription", () => {
 		s.setRemove(async () => {
 			throw error;
 		});
-		s.subscription.resume();
+		await s.subscription.resume();
 		s.channels[0].status("CLOSED");
 		await s.fireTimer();
 		expect(s.errors.at(-1)).toEqual({ code: "CHANNEL_ERROR", cause: error });
@@ -287,7 +334,7 @@ describe("createRealtimeSubscription", () => {
 	it("recovers from synchronous channel creation failures", async () => {
 		const s = setup();
 		s.setFailCreate(true);
-		s.subscription.resume();
+		await s.subscription.resume();
 		expect(s.errors[0].code).toBe("CHANNEL_ERROR");
 		expect(s.delay()).toBe(2000);
 		s.setFailCreate(false);
@@ -297,7 +344,7 @@ describe("createRealtimeSubscription", () => {
 
 	it("allows replacement when the SDK already removed the closed channel", async () => {
 		const s = setup();
-		s.subscription.resume();
+		await s.subscription.resume();
 		const channel = s.channels[0];
 		s.attached.delete(channel);
 		s.setRemove(async () => "timed out");
@@ -307,13 +354,13 @@ describe("createRealtimeSubscription", () => {
 		expect(s.attached.size).toBe(1);
 	});
 
-	it("ignores unknown SDK statuses without changing a healthy subscription", () => {
+	it("ignores unknown SDK statuses without changing a healthy subscription", async () => {
 		const s = setup({ trackRecovery: true });
-		s.subscription.resume();
+		await s.subscription.resume();
 		const channel = s.channels[0];
 		channel.status("SUBSCRIBED");
 		channel.status("UNKNOWN_STATUS");
-		s.subscription.resume();
+		await s.subscription.resume();
 		channel.change();
 		expect(s.errors).toEqual([]);
 		expect(s.recoveryEvents).toEqual([]);
@@ -324,7 +371,7 @@ describe("createRealtimeSubscription", () => {
 
 	it("reports replacement attempts and successful recovery only once per recovery", async () => {
 		const s = setup({ trackRecovery: true });
-		s.subscription.resume();
+		await s.subscription.resume();
 		s.channels[0].status("SUBSCRIBED");
 		expect(s.recoveryEvents).toEqual([]);
 		s.channels[0].status("CLOSED");
@@ -335,9 +382,9 @@ describe("createRealtimeSubscription", () => {
 		expect(s.recoveryEvents).toEqual(["RECONNECT_ATTEMPT", "RECONNECTED"]);
 	});
 
-	it("reports SDK recovery without claiming a replacement attempt occurred", () => {
+	it("reports SDK recovery without claiming a replacement attempt occurred", async () => {
 		const s = setup({ trackRecovery: true });
-		s.subscription.resume();
+		await s.subscription.resume();
 		const channel = s.channels[0];
 		channel.status("SUBSCRIBED");
 		channel.status("CHANNEL_ERROR");
@@ -347,12 +394,12 @@ describe("createRealtimeSubscription", () => {
 		expect(s.timers.size).toBe(0);
 	});
 
-	it("does not schedule an initial retry when subscription succeeds synchronously", () => {
+	it("does not schedule an initial retry when subscription succeeds synchronously", async () => {
 		const s = setup({ initialStatus: "SUBSCRIBED" });
-		s.subscription.resume();
+		await s.subscription.resume();
 		expect(s.invalidations()).toBe(1);
 		expect(s.timers.size).toBe(0);
-		s.subscription.resume();
+		await s.subscription.resume();
 		expect(s.channels.length).toBe(1);
 	});
 
@@ -368,10 +415,10 @@ describe("createRealtimeSubscription", () => {
 					};
 				}),
 		);
-		s.subscription.resume();
+		await s.subscription.resume();
 		s.channels[0].status("CLOSED");
 		await s.fireTimer();
-		s.subscription.resume();
+		await s.subscription.resume();
 		expect(s.channels.length).toBe(1);
 		s.setAvailable(false);
 		finish();
@@ -381,14 +428,14 @@ describe("createRealtimeSubscription", () => {
 		expect(s.attached.size).toBe(0);
 		expect(s.timers.size).toBe(0);
 		s.setAvailable(true);
-		s.subscription.resume();
+		await s.subscription.resume();
 		expect(s.channels.length).toBe(2);
 		expect(s.attached.size).toBe(1);
 	});
 
 	it.each(["timeout", "rejection"])(
 		"does not report a late cleanup %s after disposal",
-		(outcome) => {
+		async (outcome) => {
 			const s = setup({ trackRecovery: true });
 			let finish;
 			s.setRemove(
@@ -400,7 +447,7 @@ describe("createRealtimeSubscription", () => {
 						};
 					}),
 			);
-			s.subscription.resume();
+			await s.subscription.resume();
 			s.subscription.dispose();
 			finish();
 			return Promise.resolve().then(() => {
@@ -414,7 +461,7 @@ describe("createRealtimeSubscription", () => {
 
 	it("resumes the grace period after a transient failure while offline", async () => {
 		const s = setup();
-		s.subscription.resume();
+		await s.subscription.resume();
 		const channel = s.channels[0];
 		channel.status("SUBSCRIBED");
 		s.setAvailable(false);
@@ -422,7 +469,7 @@ describe("createRealtimeSubscription", () => {
 		expect(s.invalidations()).toBe(1);
 		expect(s.timers.size).toBe(0);
 		s.setAvailable(true);
-		s.subscription.resume();
+		await s.subscription.resume();
 		expect(s.delay()).toBe(30000);
 		await s.fireTimer();
 		expect(s.channels.length).toBe(2);

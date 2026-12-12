@@ -2,12 +2,10 @@
 const RECOVERY_GRACE_MS = 30000;
 const RETRY_MIN_MS = 2000;
 const RETRY_MAX_MS = 30000;
-let subscriptionSequence = 0;
 
 export function createRealtimeSubscription({
 	supabase,
 	topic,
-	filter,
 	invalidate,
 	onError,
 	onRecoveryEvent,
@@ -19,6 +17,7 @@ export function createRealtimeSubscription({
 	let current = null;
 	let timer = null;
 	let removing = false;
+	let authorizing = false;
 	let retryDelay = RETRY_MIN_MS;
 	let recovering = false;
 
@@ -77,16 +76,30 @@ export function createRealtimeSubscription({
 		if (canConnect()) start();
 	}
 
-	function start() {
-		if (!active || current || removing || !canConnect()) return;
+	async function start() {
+		if (!active || current || removing || authorizing || !canConnect()) return;
 		const record = { channel: null, status: null, retired: false };
 		try {
+			// Keep the existing Clerk callback in charge of token refresh.
+			authorizing = true;
+			await supabase.realtime.setAuth();
+			if (!active || !canConnect()) return;
 			if (recovering) onRecoveryEvent?.("RECONNECT_ATTEMPT");
-			record.channel = supabase.channel(`${topic}:${++subscriptionSequence}`);
+			// The SDK reuses channels by topic. During a rapid list switch or
+			// Strict Mode replay, the previous effect may still be leaving.
+			if (
+				supabase
+					.getChannels()
+					.some((channel) => channel.topic === `realtime:${topic}`)
+			) {
+				scheduleRetry(backoff());
+				return;
+			}
+			record.channel = supabase.channel(topic, { config: { private: true } });
 			current = record;
 			const isCurrent = () => active && current === record && !record.retired;
 			record.channel
-				.on("postgres_changes", filter, () => {
+				.on("broadcast", { event: "changed" }, () => {
 					if (isCurrent()) invalidate();
 				})
 				.subscribe((status, error) => {
@@ -127,18 +140,21 @@ export function createRealtimeSubscription({
 			// Also recover if the SDK never reports a subscription status.
 			if (record.status !== "SUBSCRIBED") scheduleRetry(RECOVERY_GRACE_MS);
 		} catch (error) {
+			if (!active) return;
 			recovering = true;
 			onError({ code: "CHANNEL_ERROR", cause: error });
 			record.retired = true;
 			record.status = "CHANNEL_ERROR";
 			cancelRetry();
 			scheduleRetry(backoff());
+		} finally {
+			authorizing = false;
 		}
 	}
 
 	function resume() {
 		if (!active || removing || !canConnect()) return;
-		if (!current && timer === null) start();
+		if (!current && timer === null) return start();
 		else if (current?.status !== "SUBSCRIBED" && timer === null) {
 			scheduleRetry(
 				current?.retired || current?.status === "CLOSED"

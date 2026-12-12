@@ -14,6 +14,7 @@ export function deferred() {
 export function createRealtimeClient() {
 	const channels = [];
 	const client = {
+		realtime: { setAuth: vi.fn().mockResolvedValue(undefined) },
 		channel: vi.fn((topic) => {
 			const channel = {
 				topic,
