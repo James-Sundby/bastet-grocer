@@ -47,8 +47,7 @@ export function useActiveGroceryList({
 		loadRows,
 		loadErrorMessage:
 			"We couldn't load your household lists. Refresh the page and try again.",
-		realtimeTable: "lists",
-		realtimeFilter: `org_id=eq.${orgId}`,
+		realtimeTopic: orgId ? `bastet:lists:${orgId}` : null,
 	});
 
 	const {

@@ -170,27 +170,23 @@ describe("useSyncedCollection", () => {
 		expect(result.current.rows).toEqual([bread]);
 	});
 
-	it("subscribes with the intended filter and refreshes on a database change", async () => {
+	it("refreshes on a private household broadcast", async () => {
 		const loadRows = vi
 			.fn()
 			.mockResolvedValueOnce([milk])
 			.mockResolvedValue([bread]);
 		const { result, props } = setup({
 			loadRows,
-			realtimeTable: "items",
-			realtimeFilter: "list_id=eq.list-a",
+			realtimeTopic: "bastet:items:org-a",
 		});
 		await flush();
 		const [channel] = props.supabase.getChannels();
-		expect(channel.topic).toMatch(/^bastet:items:list-a:\d+$/);
+		expect(props.supabase.channel).toHaveBeenCalledWith("bastet:items:org-a", {
+			config: { private: true },
+		});
 		expect(channel.on).toHaveBeenCalledWith(
-			"postgres_changes",
-			{
-				schema: "public",
-				table: "items",
-				event: "*",
-				filter: "list_id=eq.list-a",
-			},
+			"broadcast",
+			{ event: "changed" },
 			expect.any(Function),
 		);
 		await act(async () => channel.emitChange());
@@ -226,7 +222,7 @@ describe("useSyncedCollection", () => {
 
 	it("defers subscription creation while hidden and resumes on visibility change", async () => {
 		visibility = "hidden";
-		const { props } = setup({ realtimeTable: "items" });
+		const { props } = setup({ realtimeTopic: "bastet:items:org-a" });
 		await flush();
 		expect(props.supabase.channel).not.toHaveBeenCalled();
 		await fire(window, "focus");
@@ -239,7 +235,7 @@ describe("useSyncedCollection", () => {
 
 	it("disposes the coordinator, channel, polling and event handlers on unmount", async () => {
 		const { result, props, unmount } = setup({
-			realtimeTable: "items",
+			realtimeTopic: "bastet:items:org-a",
 			pollInterval: 1000,
 		});
 		await flush();
@@ -259,7 +255,7 @@ describe("useSyncedCollection", () => {
 
 	it("retains only one active channel after Strict Mode effect replay", async () => {
 		const { props, unmount } = setup(
-			{ realtimeTable: "items" },
+			{ realtimeTopic: "bastet:items:org-a" },
 			{ reactStrictMode: true },
 		);
 		await flush();

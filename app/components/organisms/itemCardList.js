@@ -51,7 +51,7 @@ export default function ItemCardList({
 				].map(({ value, label }) => (
 					<label
 						key={value}
-						className="flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-field px-3 py-2 font-bold text-base-content/75 has-checked:bg-neutral has-checked:text-neutral-content has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary-content"
+						className="flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-field px-3 py-2 font-bold has-checked:bg-neutral has-checked:text-neutral-content has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary-content"
 					>
 						<input
 							type="radio"

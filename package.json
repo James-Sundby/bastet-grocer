@@ -19,7 +19,9 @@
 		"test:coverage": "vitest run --coverage",
 		"test:db": "supabase test db",
 		"verify": "npm run check && npm run test:coverage && npm run build",
-		"verify:fix": "npm run check:fix && npm run verify"
+		"verify:fix": "npm run check:fix && npm run verify",
+		"test:db:concurrency": "node scripts/test-db-concurrency.mjs --local-disposable",
+		"test:db:http": "node scripts/test-db-http.mjs --local-disposable"
 	},
 	"dependencies": {
 		"@clerk/nextjs": "^7.5.14",

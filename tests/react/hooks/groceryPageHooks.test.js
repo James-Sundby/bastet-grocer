@@ -127,9 +127,12 @@ describe("useShoppingListPage", () => {
 			showActionGroup: true,
 		});
 		const [channel] = props.supabase.getChannels();
+		expect(props.supabase.channel).toHaveBeenCalledWith("bastet:items:org-a", {
+			config: { private: true },
+		});
 		expect(channel.on).toHaveBeenCalledWith(
-			"postgres_changes",
-			expect.objectContaining({ table: "items", filter: "list_id=eq.list-a" }),
+			"broadcast",
+			{ event: "changed" },
 			expect.any(Function),
 		);
 	});

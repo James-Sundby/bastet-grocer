@@ -56,8 +56,7 @@ export function useShoppingListPage({
 		loadRows,
 		loadErrorMessage:
 			"We couldn't load your shopping list. Refresh the page and try again.",
-		realtimeTable: "items",
-		realtimeFilter: `list_id=eq.${activeListId}`,
+		realtimeTopic: orgId ? `bastet:items:${orgId}` : null,
 	});
 
 	const completedCount = items.filter((item) => item.completed).length;
