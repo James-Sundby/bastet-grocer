@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSelectedItem } from "@/app/_hooks/useSelectedItem";
+import { buildListHref } from "@/app/_utils/listSelection";
 import ItemSidebar from "@/app/components/organisms/itemSidebar";
 import ItemTable from "@/app/components/organisms/itemTable";
 
@@ -28,25 +29,8 @@ export default function DesktopQuickAddView({
 	suggestCategory,
 	rememberCategoryPreference,
 }) {
-	const [selectedItemId, setSelectedItemId] = useState(null);
-
-	const selectedItem =
-		quickAdds.items.find((item) => item.id === selectedItemId) ?? null;
-
-	const handleSelectItem = (itemId) => {
-		setSelectedItemId((currentItemId) =>
-			currentItemId === itemId ? null : itemId,
-		);
-	};
-
-	useEffect(() => {
-		if (
-			selectedItemId &&
-			!quickAdds.items.some((item) => item.id === selectedItemId)
-		) {
-			setSelectedItemId(null);
-		}
-	}, [selectedItemId, quickAdds.items]);
+	const { selectedItemId, selectedItem, handleSelectItem, handleCancelEdit } =
+		useSelectedItem(quickAdds.items);
 
 	const sidebarFooter = (
 		<div className="flex flex-col gap-3">
@@ -60,11 +44,7 @@ export default function DesktopQuickAddView({
 				</p>
 			</div>
 			<Link
-				href={
-					activeListId
-						? `/shopping-list?list=${activeListId}`
-						: "/shopping-list"
-				}
+				href={buildListHref("/shopping-list", activeListId)}
 				className="btn btn-soft btn-neutral h-auto min-h-10 w-full px-3 py-2 whitespace-normal"
 			>
 				Go to Shopping List
@@ -85,11 +65,7 @@ export default function DesktopQuickAddView({
 				onAddItem={quickAdds.handleAddItem}
 				onUpdateItem={quickAdds.handleUpdateQuickAddItem}
 				onDeleteItem={quickAdds.handleRemoveItem}
-				onCancelEdit={() =>
-					setSelectedItemId((current) =>
-						current === selectedItem?.id ? null : current,
-					)
-				}
+				onCancelEdit={handleCancelEdit}
 				suggestCategory={suggestCategory}
 				rememberCategoryPreference={rememberCategoryPreference}
 				footer={sidebarFooter}

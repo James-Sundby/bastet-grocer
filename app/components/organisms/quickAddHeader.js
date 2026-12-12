@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buildListHref } from "@/app/_utils/listSelection";
 
 export default function QuickAddHeader({ activeListId, activeList }) {
 	return (
@@ -22,11 +23,7 @@ export default function QuickAddHeader({ activeListId, activeList }) {
 				</div>
 
 				<Link
-					href={
-						activeListId
-							? `/shopping-list?list=${activeListId}`
-							: "/shopping-list"
-					}
+					href={buildListHref("/shopping-list", activeListId)}
 					className="btn btn-soft btn-neutral h-auto min-h-12 w-full px-3 py-2 whitespace-normal"
 				>
 					Go to Shopping List

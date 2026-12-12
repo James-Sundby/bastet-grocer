@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buildListHref } from "@/app/_utils/listSelection";
 
 export default function ShoppingListHeader({
 	activeList,
@@ -49,9 +50,7 @@ export default function ShoppingListHeader({
 						className={`grid gap-2 ${listManager ? "grid-cols-2" : "grid-cols-1"}`}
 					>
 						<Link
-							href={
-								activeListId ? `/quick-add?list=${activeListId}` : "/quick-add"
-							}
+							href={buildListHref("/quick-add", activeListId)}
 							className="btn btn-soft btn-neutral h-auto min-h-12 min-w-0 px-3 py-2 whitespace-normal"
 						>
 							Go to Quick Adds
