@@ -1,6 +1,6 @@
 # Testing
 
-Bastet Grocer uses Vitest for utility and mocked service unit tests, and pgTAP for local database tests. Tests document expected behaviour and detect regressions during application changes, database migrations and dependency upgrades.
+Bastet Grocer uses Vitest for utility and mocked service unit tests, React Testing Library for React hook and component tests, and pgTAP for local database tests. Tests document expected behaviour and detect regressions during application changes, database migrations and dependency upgrades.
 
 ## Running tests
 
@@ -8,19 +8,19 @@ Run commands from the repository root with Node.js 24 and dependencies installed
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Run the unit test suite once |
+| `npm test` | Run the JavaScript and React test suites once |
 | `npm run test:watch` | Run tests in watch mode during development |
 | `npm test -- tests/unit/utils/listSelection.test.js` | Run an individual test file |
-| `npm run test:coverage` | Run unit tests and generate a coverage report |
+| `npm run test:coverage` | Run JavaScript and React tests and generate a coverage report |
 | `npm run check` | Check linting, formatting and import organization without writing fixes |
 | `npm run check:fix` | Apply safe Biome fixes, formatting and import organization |
-| `npm run verify` | Run Biome checks, unit tests with coverage and the Next.js production build |
+| `npm run verify` | Run Biome checks, tests with coverage and the Next.js production build |
 | `npm run verify:fix` | Apply safe Biome fixes, then run `verify` |
 | `npm run build` | Verify the Next.js production build |
 | `npx supabase test db` | Run local pgTAP database tests (Docker required) |
 | `npm run test:db` | Run the same database tests if this npm script is configured |
 
-The current unit tests run in a Node environment and do not require Docker, a running Next.js server, Supabase credentials, Clerk sessions or live database access. The application build is a separate check and may require development environment variables. Run pgTAP separately using the instructions in [database testing](DATABASE-TESTING.md).
+Utility and mocked service tests run in Node. React tests use jsdom, a simulated browser DOM within Node. Neither requires Docker, a running Next.js server, Supabase credentials, Clerk sessions or live database access. The application build is a separate check and may require development environment variables. Run pgTAP separately using the instructions in [database testing](DATABASE-TESTING.md).
 
 After manual testing with `npm run dev`, stop the development server and run:
 
@@ -33,34 +33,38 @@ Review the fixes before staging changes. Use `npm run verify` when source files 
 
 ## Organization
 
-The root `vitest.config.mjs` configures the Node test environment, the `@` import alias and unit test discovery under `tests/unit/**/*.test.js`.
+The root `vitest.config.mjs` configures Node as the default test environment, the `@` import alias, and discovery under `tests/unit/**/*.test.js` and `tests/react/**/*.test.{js,jsx}`. React tests opt into jsdom with `// @vitest-environment jsdom` at the top of each file.
 
 ```text
 tests/
-└── unit/
-    ├── services/
-    │   ├── item-category-preference-service.test.js
-    │   ├── item-service.test.js
-    │   ├── list-service.test.js
-    │   ├── quick-add-service.test.js
-    │   └── supabaseMock.js
-    └── utils/
-        ├── errorHandling.test.js
-        ├── householdPermissions.test.js
-        ├── householdSession.test.js
-        ├── itemCategory.test.js
-        ├── itemForm.test.js
-        ├── itemSorting.test.js
-        ├── itemValidation.test.js
-        ├── listSelection.test.js
-        ├── listValidation.test.js
-        ├── logger.test.js
-        ├── pendingOperations.test.js
-        ├── realtimeSubscription.test.js
-        └── refreshCoordinator.test.js
+├── unit/
+│   ├── services/
+│   └── utils/
+└── react/
+    ├── setup.js
+    ├── components/
+    │   ├── confirmationAndRapidModal.test.jsx
+    │   ├── feedbackStates.test.jsx
+    │   ├── householdSessionGate.test.jsx
+    │   ├── itemCard.test.jsx
+    │   ├── itemCollections.test.jsx
+    │   ├── itemEditorForm.test.jsx
+    │   ├── rapidItemForm.test.jsx
+    │   └── shoppingListManager.test.jsx
+    ├── helpers/
+    │   ├── collectionFixtures.js
+    │   └── dialogFixtures.js
+    └── hooks/
+        ├── groceryPageHooks.test.js
+        ├── useActiveGroceryList.test.js
+        ├── useItemCategoryPreferences.test.js
+        ├── usePendingOperations.test.js
+        ├── useSelectedItem.test.js
+        ├── useSupabaseClient.test.js
+        └── useSyncedCollection.test.js
 ```
 
-Test files mirror application functionality and use the `.test.js` suffix. Keep test data fictional and do not include production records, real user identifiers, credentials or session tokens.
+Test files mirror application functionality and use the `.test.js` suffix (or `.test.jsx` for React test files containing JSX). Keep test data fictional and do not include production records, real user identifiers, credentials or session tokens.
 
 ## Current unit test scope
 
@@ -91,13 +95,45 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 
 The shared `supabaseMock.js` provides mocked Supabase query builders. These tests verify JavaScript service behaviour without network access; they do not verify actual PostgreSQL constraints, RPC semantics or RLS policies.
 
+### React hook and component tests
+
+React Testing Library mounts the actual hooks using `renderHook`, with jsdom providing the DOM. The shared `tests/react/setup.js` explicitly registers `cleanup` after each test because Vitest globals remain disabled. Import it in each React test file. Use `act` for hook actions that change state, `rerender` for changed props, and controlled promises for pending asynchronous operations. Selection, pending-operation and session-gate suites run under React Strict Mode; the synchronization suite also checks Strict Mode effect replay. Use `render` and role-based queries for components.
+
+| Hook | Behaviour under test |
+| --- | --- |
+| `useSelectedItem` | Selection, toggling, refreshed rows, deleted rows, cancellation and stale edit completion |
+| `usePendingOperations` | Rendered pending state, repeated-action protection, independent rows, collection reservations, scope changes and failure recovery |
+| `useSyncedCollection` | Initial rows, load errors, manual refresh, stale responses, Realtime filters and changes, visibility/online polling, event cleanup and Strict Mode replay |
+| `useActiveGroceryList` | Household scoping, requested-list selection, URL preservation and fallback, management permissions, mutations and stale navigation guards |
+| `useShoppingListPage` | Scoped collection reads, completion counts, mutation refreshes, pending reservations, administrator-only removal, stale-edit versions, safe errors and list changes during writes |
+| `useQuickAddPage` | User-scoped reads, saved versus updated feedback, selected-list targeting, duplicate-send protection, personal collection refreshes, stale user results and safe transfer errors |
+| `useItemCategoryPreferences` | Preference precedence, administrator-only writes, input validation, redundant-write avoidance, polling and household isolation during reads and writes |
+| `useSupabaseClient` | Client reuse, recreation on session or household change, scoped token callback, heartbeat configuration and token failure propagation |
+| `HouseholdSessionGate` | Matching identity/session, supported roles, signed-out and unsupported-role alerts, loading variants, timeout, scope changes and timer cleanup |
+| `useItemForm`, `RapidItemForm`, `ItemEditorForm` and `ItemSidebar` | Normalized submissions, quantity validation, manual category preferences, failed saves, pending operations, version timestamps, draft preservation and selection changes |
+| `ItemCard`, `ItemFields` and `QuantityStepper` | Shopping and Quick Add variants, completion, quantity boundaries, optional controls, stale-edit timestamps and pending feedback |
+| `ItemCardList` and `ItemTable` | Sorting, completion grouping, row-scoped pending state, edit selection, action columns and empty states |
+| `ShoppingListManager` | Administrator/member controls, final-list protection, selection, creation, rename, deletion confirmation and pending or failed actions |
+| `ConfirmationModal`, `RapidItemModal` and bulk-action buttons | Controlled dialog state, confirmation/cancellation, disabled actions, inline feedback, item entry and callback contracts |
+| `GroceryPageSkeleton`, `PageLoadAlert`, `PageErrorFallback`, `SyncWarning` and `Toast` | Loading announcements, decorative layout structure, safe error messages, route logging, retry feedback, live regions and notification expiry |
+
+Run only the React suites with `npm test -- tests/react`. The full `npm test` and `npm run test:coverage` commands include both Node and React tests. No separate CI job is needed for these tests. The test-only development dependencies are `@testing-library/react`, `@testing-library/dom` and `jsdom`; use the committed lockfile for repeatable installation. The Vitest configuration uses Vite 8’s existing Oxc transformer with the automatic React JSX runtime for application `.js` files under `app/components/`, `app/_features/` and `app/(pages)/`. It preserves source maps for coverage and does not change Next.js builds. React test files can use `.jsx` normally.
+
+The session gate renders the actual skeleton and alert components with Clerk hooks mocked. Collection hook tests use the real refresh coordinator and subscription utility, controlled promises and a fake Realtime client; list service calls and Next.js navigation hooks are mocked for active-list tests. The tests inspect URL changes in jsdom and explicitly rerender; they do not establish Next.js router integration. Fake timers control session waits and polling without real delays. Do not fake the coordinator’s microtask queue. jsdom does not verify real browser layout, CSS breakpoints, live authentication or WebSocket delivery. Retain manual and end-to-end checks for those areas.
+
+Page-level hook tests combine the real collection synchronization, pending-operation tracker and toast state with mocked service calls. Category preference tests use the real suggestion logic and refresh coordinator. The Supabase client hook tests mock the SDK factory and token helper to verify client identity and options; token refresh itself is covered by utility tests. These tests do not exercise actual HTTP requests, signed Clerk tokens or database authorization.
+
+Form and item interaction tests use the actual components and form hook, with callback spies and controlled promises in place of database mutations. DOM events use Testing Library `fireEvent`; these verify event handling and rendered state, not full keyboard, pointer or native browser validation sequences. Retain browser tests for those behaviours.
+
+Dialog tests use a scoped fixture for `showModal()` and `close()`, restoring the original DOM methods after each test. The fixture models open state and close events; it does not test native modal focus trapping, Escape defaults or `method="dialog"` form submission. Skeleton tests inspect the responsive markup and accessibility attributes, not actual viewport layout or animation. The page reload button is checked for availability; real reload recovery must be tested in a browser.
+
 Use the Vitest runner output as the source of truth for test counts and results. Run the complete unit suite locally and in CI before merging.
 
 ## Coverage reporting
 
-Bastet Grocer uses Vitest's V8 coverage provider to measure unit test coverage across application utilities (`app/_utils/`) and database services (`app/_services/`). The report includes matching source files even if no test imports them.
+Bastet Grocer uses Vitest's V8 coverage provider to measure unit test coverage across application utilities (`app/_utils/`), database services (`app/_services/`) and all React hooks (`app/_hooks/`), plus selected session, item, modal, loading and feedback components. The explicit coverage inclusion list in `vitest.config.mjs` is authoritative. The report includes matching source files even if no test imports them.
 
-Service coverage measures the JavaScript code exercised by mocked Supabase responses. It does not measure database constraints, RLS, RPC implementation or live API behaviour. Hook and component coverage is outside the current scope.
+Service coverage measures the JavaScript code exercised by mocked Supabase responses. It does not measure database constraints, RLS, RPC implementation or live API behaviour. All application hooks are included in coverage; component coverage remains limited to the explicitly included files. Expand component coverage when adding meaningful regression tests. Skeleton, alert, modal and feedback components are included in coverage reporting; their browser-specific behaviour still needs browser verification.
 
 Generate a coverage report:
 
@@ -212,7 +248,9 @@ The existing `ensure_default_list` RPC uses a per-household advisory lock. The l
 
 ## Troubleshooting
 
-**No test files found:** check that files are named `*.test.js` and located under `tests/unit/` as required by the Vitest configuration.
+**No test files found:** check the configured paths and file suffixes. Node tests belong in `tests/unit/`; React tests belong in `tests/react/`.
+
+**DOM unavailable:** check the jsdom environment comment and confirm that the test-only dependencies are installed using `npm ci --include=dev --include=optional`.
 
 **Rolldown native binding missing on Windows:** this has occurred after installing Vitest. Check the dependency tree and the platform-specific optional package. On Windows x64:
 
@@ -229,8 +267,9 @@ First try a clean install with the committed lockfile: `npm ci --include=dev --i
 | --- | --- | --- |
 | JavaScript unit tests | Vitest | Implemented |
 | Mocked service unit tests | Vitest | Implemented; query contracts and success/failure paths covered |
-| Coverage reporting | Vitest | Implemented (utilities and services) |
-| React components and hooks | React Testing Library / Vitest | Planned |
+| Coverage reporting | Vitest | Implemented (utilities, services and selected React hooks/components) |
+| React hooks | React Testing Library / Vitest / jsdom | All current hooks included; selection, pending operations, synchronization, forms, page mutations, preferences and client configuration covered |
+| React components | React Testing Library / Vitest / jsdom | Session gate, grocery forms, cards, tables, list manager, dialogs, skeletons and feedback covered; expand to remaining interactive components as needed |
 | Database functions, constraints and RLS | pgTAP / local Supabase | Implemented; verify against current local migrations |
 | End-to-end application workflows | Playwright | Planned |
 | Continuous integration and required checks | GitHub Actions | Implemented |
