@@ -5,7 +5,7 @@ import { GroceryPageSkeleton } from "@/app/components/skeletons/groceryPageSkele
 
 export default function QuickAddPage() {
 	return (
-		<Suspense fallback={<GroceryPageSkeleton />}>
+		<Suspense fallback={<GroceryPageSkeleton variant="quick-add" />}>
 			<QuickAddData />
 		</Suspense>
 	);

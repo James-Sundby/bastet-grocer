@@ -18,7 +18,7 @@ function SessionAlert({ title, message }) {
 	);
 }
 
-function WaitingForSession() {
+function WaitingForSession({ variant }) {
 	const [timedOut, setTimedOut] = useState(false);
 
 	useEffect(() => {
@@ -42,10 +42,15 @@ function WaitingForSession() {
 		);
 	}
 
-	return <GroceryPageSkeleton />;
+	return <GroceryPageSkeleton variant={variant} />;
 }
 
-export default function HouseholdSessionGate({ orgId, userId, children }) {
+export default function HouseholdSessionGate({
+	orgId,
+	userId,
+	variant,
+	children,
+}) {
 	const auth = useAuth();
 	const sessionState = useSession();
 	const status = getHouseholdSessionStatus(auth, sessionState, {
@@ -72,7 +77,7 @@ export default function HouseholdSessionGate({ orgId, userId, children }) {
 	}
 
 	if (status !== "ready") {
-		return <WaitingForSession key={`${orgId}:${userId}`} />;
+		return <WaitingForSession key={`${orgId}:${userId}`} variant={variant} />;
 	}
 
 	return children({ session: sessionState.session, orgRole: auth.orgRole });

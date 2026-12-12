@@ -5,7 +5,7 @@ import { GroceryPageSkeleton } from "@/app/components/skeletons/groceryPageSkele
 
 export default function ShoppingListPage({ searchParams }) {
 	return (
-		<Suspense fallback={<GroceryPageSkeleton />}>
+		<Suspense fallback={<GroceryPageSkeleton variant="shopping-list" />}>
 			<ShoppingListData searchParams={searchParams} />
 		</Suspense>
 	);

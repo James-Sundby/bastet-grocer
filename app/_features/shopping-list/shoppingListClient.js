@@ -18,7 +18,11 @@ import MobileShoppingListView from "../../components/views/mobileShoppingListVie
 
 export default function ShoppingListClient(props) {
 	return (
-		<HouseholdSessionGate orgId={props.orgId} userId={props.userId}>
+		<HouseholdSessionGate
+			orgId={props.orgId}
+			userId={props.userId}
+			variant="shopping-list"
+		>
 			{({ session, orgRole }) => (
 				<ShoppingListClientContent
 					key={`${props.orgId}:${props.userId}:${session.id}`}
@@ -181,7 +185,7 @@ function ShoppingListClientContent({
 	}
 
 	if (!isListReady || !shoppingList.isReady) {
-		return <GroceryPageSkeleton />;
+		return <GroceryPageSkeleton variant="shopping-list" />;
 	}
 
 	return (
