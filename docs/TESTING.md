@@ -95,11 +95,9 @@ Use the Vitest runner output as the source of truth for test counts and results.
 
 ## Coverage reporting
 
-Bastet Grocer uses Vitest's V8 coverage provider to measure
-unit test coverage across the application utilities in
-`app/_utils/`.
+Bastet Grocer uses Vitest's V8 coverage provider to measure unit test coverage across application utilities (`app/_utils/`) and database services (`app/_services/`). The report includes matching source files even if no test imports them.
 
-The mocked service suites run as part of the unit suite, but service source files are not yet included in coverage reporting. Hook and component coverage is also outside the current scope.
+Service coverage measures the JavaScript code exercised by mocked Supabase responses. It does not measure database constraints, RLS, RPC implementation or live API behaviour. Hook and component coverage is outside the current scope.
 
 Generate a coverage report:
 
@@ -230,10 +228,10 @@ First try a clean install with the committed lockfile: `npm ci --include=dev --i
 | Layer | Tool | Status |
 | --- | --- | --- |
 | JavaScript unit tests | Vitest | Implemented |
-| Mocked service unit tests | Vitest | Implemented; additional service cases and coverage needed |
-| Coverage reporting | Vitest | Implemented (utilities only) |
+| Mocked service unit tests | Vitest | Implemented; additional service cases needed |
+| Coverage reporting | Vitest | Implemented (utilities and services) |
 | React components and hooks | React Testing Library / Vitest | Planned |
-| Database functions, constraints and RLS | pgTAP / local Supabase | Test files prepared; passing local run not yet recorded |
+| Database functions, constraints and RLS | pgTAP / local Supabase | Implemented; verify against current local migrations |
 | End-to-end application workflows | Playwright | Planned |
 | Continuous integration and required checks | GitHub Actions | Implemented |
 

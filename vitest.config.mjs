@@ -14,7 +14,7 @@ export default defineConfig({
 		restoreMocks: true,
 		coverage: {
 			provider: "v8",
-			include: ["app/_utils/**/*.js"],
+			include: ["app/_utils/**/*.js", "app/_services/**/*.js"],
 			reporter: ["text", "html"],
 		},
 	},
