@@ -7,3 +7,10 @@ export function buildListUrl(currentUrl, listId) {
 	url.searchParams.set("list", listId);
 	return url.pathname + url.search + url.hash;
 }
+
+// Links between grocery pages carry only the active list, not other page state.
+export function buildListHref(pathname, listId) {
+	if (!listId) return pathname;
+	const params = new URLSearchParams({ list: listId });
+	return `${pathname}?${params}`;
+}

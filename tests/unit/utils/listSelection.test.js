@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildListUrl, resolveActiveList } from "@/app/_utils/listSelection";
+import {
+	buildListHref,
+	buildListUrl,
+	resolveActiveList,
+} from "@/app/_utils/listSelection";
 
 describe("resolveActiveList", () => {
 	const lists = [
@@ -84,5 +88,29 @@ describe("buildListUrl", () => {
 		expect(buildListUrl(`${baseUrl}?list=list-2`, "list-2")).toBe(
 			"/shopping-list?list=list-2",
 		);
+	});
+});
+
+describe("buildListHref", () => {
+	it.each(["/shopping-list", "/quick-add"])(
+		"carries the active list to %s",
+		(pathname) => {
+			expect(buildListHref(pathname, "list-2")).toBe(`${pathname}?list=list-2`);
+		},
+	);
+
+	it.each([undefined, null, ""])(
+		"omits the list parameter when the ID is %s",
+		(listId) => {
+			expect(buildListHref("/quick-add", listId)).toBe("/quick-add");
+		},
+	);
+
+	it("encodes the ID as a single query parameter", () => {
+		const href = buildListHref("/shopping-list", "list &sort=other#test");
+		const url = new URL(href, "http://localhost:3000");
+		expect(url.searchParams.get("list")).toBe("list &sort=other#test");
+		expect([...url.searchParams.keys()]).toEqual(["list"]);
+		expect(url.hash).toBe("");
 	});
 });

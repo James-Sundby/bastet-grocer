@@ -17,7 +17,11 @@ import MobileQuickAddView from "../../components/views/mobileQuickAddView";
 
 export default function QuickAddClient(props) {
 	return (
-		<HouseholdSessionGate orgId={props.orgId} userId={props.userId}>
+		<HouseholdSessionGate
+			orgId={props.orgId}
+			userId={props.userId}
+			variant="quick-add"
+		>
 			{({ session, orgRole }) => (
 				<QuickAddClientContent
 					key={`${props.orgId}:${props.userId}:${session.id}`}
@@ -101,7 +105,7 @@ function QuickAddClientContent({
 	}
 
 	if (!isListReady || !quickAdds.isReady) {
-		return <GroceryPageSkeleton />;
+		return <GroceryPageSkeleton variant="quick-add" />;
 	}
 
 	return (

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSelectedItem } from "@/app/_hooks/useSelectedItem";
+import { buildListHref } from "@/app/_utils/listSelection";
 import ClearCompletedButton from "@/app/components/atoms/clearCompletedButton";
 import DeleteAllButton from "@/app/components/atoms/deleteAllButton";
 import ItemSidebar from "@/app/components/organisms/itemSidebar";
@@ -35,30 +36,13 @@ export default function DesktopShoppingListView({
 	onRequestDeleteAll,
 	canDeleteItems = false,
 }) {
-	const [selectedItemId, setSelectedItemId] = useState(null);
-
-	const selectedItem =
-		shoppingList.items.find((item) => item.id === selectedItemId) ?? null;
-
-	const handleSelectItem = (itemId) => {
-		setSelectedItemId((currentItemId) =>
-			currentItemId === itemId ? null : itemId,
-		);
-	};
-
-	useEffect(() => {
-		if (
-			selectedItemId &&
-			!shoppingList.items.some((item) => item.id === selectedItemId)
-		) {
-			setSelectedItemId(null);
-		}
-	}, [selectedItemId, shoppingList.items]);
+	const { selectedItemId, selectedItem, handleSelectItem, handleCancelEdit } =
+		useSelectedItem(shoppingList.items);
 
 	const sidebarFooter = (
 		<div className="grid gap-2">
 			<Link
-				href={activeListId ? `/quick-add?list=${activeListId}` : "/quick-add"}
+				href={buildListHref("/quick-add", activeListId)}
 				className="btn btn-soft btn-neutral h-auto min-h-10 w-full px-3 py-2 whitespace-normal"
 			>
 				Go to Quick Adds
@@ -113,11 +97,7 @@ export default function DesktopShoppingListView({
 				onDeleteItem={
 					canDeleteItems ? shoppingList.handleRemoveItem : undefined
 				}
-				onCancelEdit={() =>
-					setSelectedItemId((current) =>
-						current === selectedItem?.id ? null : current,
-					)
-				}
+				onCancelEdit={handleCancelEdit}
 				suggestCategory={suggestCategory}
 				rememberCategoryPreference={rememberCategoryPreference}
 				footer={sidebarFooter}
