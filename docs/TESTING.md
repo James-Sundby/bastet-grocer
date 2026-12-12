@@ -1,6 +1,6 @@
 # Testing
 
-Bastet Grocer uses Vitest for utility and mocked service unit testing. Tests protect existing application behaviour, document business rules and help detect regressions during refactoring and dependency upgrades.
+Bastet Grocer uses Vitest for utility and mocked service unit tests, and pgTAP for local database tests. Tests document expected behaviour and detect regressions during application changes, database migrations and dependency upgrades.
 
 ## Running tests
 
@@ -17,8 +17,10 @@ Run commands from the repository root with Node.js 24 and dependencies installed
 | `npm run verify` | Run Biome checks, unit tests with coverage and the Next.js production build |
 | `npm run verify:fix` | Apply safe Biome fixes, then run `verify` |
 | `npm run build` | Verify the Next.js production build |
+| `npx supabase test db` | Run local pgTAP database tests (Docker required) |
+| `npm run test:db` | Run the same database tests if this npm script is configured |
 
-The current unit tests run in a Node environment and do not require Docker, a running Next.js server, Supabase credentials, Clerk sessions or live database access. The application build is a separate check and may require development environment variables.
+The current unit tests run in a Node environment and do not require Docker, a running Next.js server, Supabase credentials, Clerk sessions or live database access. The application build is a separate check and may require development environment variables. Run pgTAP separately using the instructions in [database testing](DATABASE-TESTING.md).
 
 After manual testing with `npm run dev`, stop the development server and run:
 
@@ -65,9 +67,9 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 | Utility | Behaviour under test |
 | --- | --- |
 | `errorHandling.js` | Allowlisted user-facing messages, permission failures, RPC recovery messages and safe fallbacks |
-| `logger.js` | Sanitized diagnostics, error causes, warning/error severity and logging failure isolation |
+| `logger.js` | Sanitized diagnostics, error causes, warning/error severity, Realtime recovery events and logging failure isolation |
 | `householdPermissions.js` | Administrator/member permissions and unsupported roles |
-| `householdSession.js` | Clerk readiness, identity and session matching, supported roles, organization-scoped token retrieval and missing-token failures |
+| `householdSession.js` | Clerk readiness, identity and session matching, supported roles, organization-scoped token retrieval, token expiration, concurrent request deduplication and missing-token failures |
 | `itemCategory.js` | Name normalization, remembered preferences, keyword matching and category fallback |
 | `itemForm.js` | Draft initialization, category resolution, field transformations and preserving input during submission |
 | `itemSorting.js` | Name comparison and category ordering |
@@ -75,7 +77,7 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 | `listValidation.js` | Required text titles, trimming and length limits |
 | `listSelection.js` | Active list selection, fallback behaviour and URL handling |
 | `pendingOperations.js` | Synchronous reservations, repeated-action protection, independent rows and scopes, collection-wide locks and release after success or failure |
-| `realtimeSubscription.js` | Subscription filters, channel replacement, SDK recovery grace period, retry backoff, offline/hidden-page deferral, failed removal and stale callback protection |
+| `realtimeSubscription.js` | Subscription filters, channel replacement, SDK recovery grace period, retry backoff, offline/hidden-page deferral, failed removal, recovery event logging and stale callback protection |
 | `refreshCoordinator.js` | Concurrent reads/writes, invalidation, stale responses, error handling and disposal |
 
 ### Mocked service tests
@@ -89,7 +91,7 @@ Test files mirror application functionality and use the `.test.js` suffix. Keep 
 
 The shared `supabaseMock.js` provides mocked Supabase query builders. These tests verify JavaScript service behaviour without network access; they do not verify actual PostgreSQL constraints, RPC semantics or RLS policies.
 
-Test totals change as cases are added; use the runner output as the source of truth. The Phase 5.1 patches add service and diagnostic tests to the original utility suites. Phase 5.2 adds 12 pending-operation and 14 Realtime subscription cases (316 expected tests across 14 suites at the end of Phase 5.2). Phase 5.3 adds 76 validation regression cases (392 expected tests across 16 files). Phase 5.4 adds 31 authentication and initialization regression cases (423 expected tests across 17 files). Run the complete Vitest suite locally and in CI before merging.
+Use the Vitest runner output as the source of truth for test counts and results. Run the complete unit suite locally and in CI before merging.
 
 ## Coverage reporting
 
@@ -130,18 +132,6 @@ than pursue an arbitrary coverage percentage.
 
 Generated coverage reports are excluded from version control.
 
-### Phase 5.2 coverage baseline
-
-The local V8 report supplied on December 11, 2026 measured the following utility coverage:
-
-| Scope | Statements | Branches | Functions | Lines |
-| --- | ---: | ---: | ---: | ---: |
-| All 11 utilities | 98.97% | 97.09% | 100% | 99.61% |
-| `realtimeSubscription.js` | 96.96% | 91.56% | 100% | 98.78% |
-| Each of the other 10 utilities | 100% | 100% | 100% | 100% |
-
-These figures are a historical baseline, not an enforced threshold or application-wide coverage. Review remaining Realtime branches during Phase 6 rather than adding tests solely to reach 100%.
-
 ## Writing tests
 
 - Test observable behaviour rather than private implementation details.
@@ -174,7 +164,7 @@ A manual retry reloads the current page and resets transient state. Ordinary syn
 
 ## Manual synchronization and concurrency regression checks
 
-Use development credentials and two browser windows with the same authorized household. Keep both windows visible and the receiving window focused where practical to distinguish Realtime delivery from focus-triggered refreshes. Network throttling can help expose pending mutation states. For actual network loss, use an offline profile that affects the relevant connection or disconnect the test device.
+Use development credentials and two browser windows with the same authorized household. Keep both windows visible. After making a change in one window, observe the receiving window without focusing it, refreshing it or waiting for polling. Network throttling can help expose pending mutation states. For actual network loss, use an offline profile that affects the relevant connection or disconnect the test device.
 
 - [ ] Repeatedly tap the same mobile Quick Add or click its desktop equivalent while a request is pending; verify only one overlapping write is issued, then confirm a later intentional addition is allowed.
 - [ ] Rapidly toggle the same shopping item or change its quantity; verify overlapping same-item actions are ignored rather than queued.
@@ -186,11 +176,13 @@ Use development credentials and two browser windows with the same authorized hou
 - [ ] Switch lists and navigate between pages; verify normal cleanup does not produce repeated Realtime errors or updates from obsolete subscriptions.
 - [ ] Hide a tab, change data elsewhere and return; verify the current collection refreshes.
 - [ ] Disconnect and reconnect the network; verify data is refreshed and later mutations from another window arrive promptly.
-- [ ] Repeat the interruption; verify recovery does not produce a rapid stream of warnings or uncontrolled channel creation.
+- [ ] Repeat the interruption; verify recovery does not produce a rapid stream of warnings or uncontrolled channel creation. Confirm `RECONNECTED` follows recoverable failures and later updates still arrive.
+- [ ] Leave a visible window idle for at least 15 minutes in a compiled build. Check for recurring channel closures or token-expiration errors, then verify item and list updates still propagate.
+- [ ] Return to a tab left in the background and verify data and subscriptions recover.
 - [ ] Verify Quick Add and category preference data refresh on focus, visibility changes and their polling interval; they do not currently have dedicated Realtime subscriptions.
 - [ ] Run `npm run verify:fix`, review the diff, and smoke test the built application using `npm run start`.
 
-The pending-operation tracker is scoped to a mounted page hook. It is not a distributed lock across tabs, devices or users. A mutation reservation lasts through its awaited action (including the coordinator refresh for ordinary collection mutations); a Quick Add sent to a shopping list waits for the write without refreshing the unchanged Quick Add collection. A failed refresh may leave data stale. The automated utility tests verify controlled lifecycle behaviour, not actual browser integration, WebSocket delivery or database concurrency. Those remain targets for Phase 6 testing.
+The pending-operation tracker is scoped to a mounted page hook. It is not a distributed lock across tabs, devices or users. A mutation reservation lasts through its awaited action (including the coordinator refresh for ordinary collection mutations); a Quick Add sent to a shopping list waits for the write without refreshing the unchanged Quick Add collection. A failed refresh may leave data stale. The automated utility tests verify controlled lifecycle behaviour, not actual browser integration, WebSocket delivery or database concurrency. Use browser integration tests and separate database sessions for those behaviours.
 
 ## Manual input-validation regression checks
 
@@ -201,39 +193,7 @@ The pending-operation tracker is scoped to a mounted page hook. It is not a dist
 - [ ] Create and rename a shopping list with ordinary text; verify blank titles remain invalid.
 - [ ] Complete and uncomplete grocery items, and verify new items start unchecked by default.
 
-The service tests also verify malformed input is rejected before a Supabase query or RPC is called. Existing client text limits count UTF-16 code units, consistent with HTML `maxLength`; PostgreSQL `char_length` counts characters, so supplementary Unicode characters can reach the browser limit earlier. This phase retains that conservative client limit and does not change database rules, constraints or authorization. Numeric JavaScript values are validated by their actual integer value; only digit-only decimal strings (with optional surrounding whitespace) are accepted as strings. Leading zeros are permitted. The database remains authoritative for combined quantities and concurrent writes.
-
-## Troubleshooting
-
-**No test files found:** check that files are named `*.test.js` and located under `tests/unit/` as required by the Vitest configuration.
-
-**Rolldown native binding missing on Windows:** this has occurred after installing Vitest. Check the dependency tree and the platform-specific optional package. On Windows x64:
-
-```cmd
-npm ls vitest vite rolldown
-npm ls @rolldown/binding-win32-x64-msvc
-```
-
-The installation was repaired by reinstalling with optional dependencies included after removing `node_modules` and the lockfile. 
-
-## Testing roadmap
-
-| Layer | Tool | Status |
-| --- | --- | --- |
-| JavaScript unit tests | Vitest | Implemented |
-| Mocked service unit tests | Vitest | Implemented; expand coverage in Phase 6 |
-| Coverage reporting | Vitest | Implemented (utilities only) |
-| React components and hooks | React Testing Library / Vitest | Planned |
-| Database functions, constraints and RLS | pgTAP / local Supabase | Planned |
-| End-to-end application workflows | Playwright | Planned |
-| Continuous integration and required checks | GitHub Actions | Implemented |
-
-The GitHub Actions `Lint and Unit Tests` job should run `npm run check` and `npm run test:coverage`. Keep the required job name unchanged; Vercel independently checks the application build and preview.
-
-Unit tests do not establish that database authorization is correct, that Clerk sessions behave as intended, or that complete application workflows work across devices. Database and end-to-end tests must use isolated development or disposable local environments, never the production database. In particular, future regression tests should cover first-time household initialization, cross-household isolation, Quick Add targeting after switching lists, remaining Realtime recovery edge cases, and browser integration for shared pending operations and synchronization.
-
-See [maintenance](MAINTENANCE.md) for release checks and [database development](DATABASE.md) for environment isolation and migrations.
-
+The service tests also verify malformed input is rejected before a Supabase query or RPC is called. Existing client text limits count UTF-16 code units, consistent with HTML `maxLength`; PostgreSQL `char_length` counts characters, so supplementary Unicode characters can reach the browser limit earlier. The application intentionally retains that conservative client limit. Numeric JavaScript values are validated by their actual integer value; only digit-only decimal strings (with optional surrounding whitespace) are accepted as strings. Leading zeros are permitted. The database remains authoritative for combined quantities and concurrent writes.
 
 ## Manual authentication and household initialization checks
 
@@ -248,4 +208,35 @@ Use development Clerk accounts and disposable households. The unit tests mock se
 - [ ] If a server/client household mismatch persists, verify that after eight seconds the loading skeleton offers manual retry, and that matching session state restores the page. No automatic reload should occur.
 - [ ] Verify both `npm run dev` and the compiled application (`npm run build`, then `npm run start`). Remove temporary simulations before committing.
 
-The existing `ensure_default_list` RPC uses a per-household advisory lock. Tests of actual concurrent creation, JWT authorization and isolation are deferred to the database/API integration suite.
+The existing `ensure_default_list` RPC uses a per-household advisory lock. The local pgTAP suite checks sequential initialization and database authorization with simulated claims. Concurrent creation, actual signed JWT verification and live API/Realtime isolation require further integration tests.
+
+## Troubleshooting
+
+**No test files found:** check that files are named `*.test.js` and located under `tests/unit/` as required by the Vitest configuration.
+
+**Rolldown native binding missing on Windows:** this has occurred after installing Vitest. Check the dependency tree and the platform-specific optional package. On Windows x64:
+
+```cmd
+npm ls vitest vite rolldown
+npm ls @rolldown/binding-win32-x64-msvc
+```
+
+First try a clean install with the committed lockfile: `npm ci --include=dev --include=optional`. If the lockfile is missing the required native package, regenerate it deliberately on a feature branch, review the dependency changes and run the full verification suite before committing.
+
+## Test layers and remaining coverage
+
+| Layer | Tool | Status |
+| --- | --- | --- |
+| JavaScript unit tests | Vitest | Implemented |
+| Mocked service unit tests | Vitest | Implemented; additional service cases and coverage needed |
+| Coverage reporting | Vitest | Implemented (utilities only) |
+| React components and hooks | React Testing Library / Vitest | Planned |
+| Database functions, constraints and RLS | pgTAP / local Supabase | Test files prepared; passing local run not yet recorded |
+| End-to-end application workflows | Playwright | Planned |
+| Continuous integration and required checks | GitHub Actions | Implemented |
+
+The GitHub Actions `Lint and Unit Tests` job should run `npm run check` and `npm run test:coverage`. Keep the required job name unchanged; Vercel independently checks the application build and preview.
+
+Unit tests do not establish that database authorization is correct, that Clerk sessions behave as intended, or that complete application workflows work across devices. Database and end-to-end tests must use isolated development or disposable local environments, never the production database. In particular, future regression tests should cover first-time household initialization, cross-household isolation, Quick Add targeting after switching lists, remaining Realtime recovery edge cases, and browser integration for shared pending operations and synchronization.
+
+See [maintenance](MAINTENANCE.md) for release checks, [database testing](DATABASE-TESTING.md) for pgTAP, and [database development](DATABASE.md) for environment isolation and migrations.

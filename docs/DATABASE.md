@@ -6,7 +6,7 @@ Bastet Grocer uses Supabase PostgreSQL for application data and Clerk for authen
 
 | Environment | Database | Clerk |
 | --- | --- | --- |
-| Local database tests | Supabase in Docker | Development (when needed) |
+| Local database tests | Supabase in Docker | Simulated claims for pgTAP; no Clerk credentials needed |
 | Local Next.js / Vercel Preview | Hosted development | Development |
 | Vercel Production | Hosted production | Production |
 
@@ -46,13 +46,13 @@ Use `npx supabase stop` to stop the local stack while retaining its data. For di
 | 20261210182032 | Initial category reference data |
 | 20261210200937 | Remove unnecessary administrative table privileges |
 
-All three versions have been recorded in production. Existing production structures were baselined using migration history repair, then the hardening migration was applied normally. Do not repeat the baseline repair for routine deployments. Do not edit previously applied migration files.
+These migrations are recorded in production. The initial schema and category data were baselined using migration history repair. The privilege migration was applied normally. Do not repeat the initial history repair for routine deployments or edit previously applied migration files. Use the migration directory and target migration history as the source of truth for subsequent changes.
 
 ## Creating and releasing a migration
 
 1. Create a feature branch and run `npx supabase migration new descriptive_name`.
-2. Write the SQL in the generated migration file. Review constraints, grants, RLS and RPCs.
-3. Apply locally using `npx supabase db reset` only if local data may be discarded. Test the change and verify normal application operations.
+2. Write the SQL in the generated migration file. Review constraints, grants, RLS and RPCs. Add or update pgTAP assertions for changed behaviour and permissions.
+3. Apply locally using `npx supabase db reset` only if local data may be discarded. Run `npx supabase test db` against the local database, then verify the application with `npm run verify` and manual development testing. See [database testing](DATABASE-TESTING.md).
 4. Set explicit project references in Windows Command Prompt (replace placeholders):
 
    ```cmd
@@ -86,7 +86,7 @@ All three versions have been recorded in production. Existing production structu
 
 8. Verify affected permissions, application operations and synchronization. Deploy the compatible application version as appropriate. Prefer backward-compatible changes when coordinating application and database releases.
 
-Schema comparison: `npx supabase db diff --remote=%DEV_REF% --schema public` (or explicitly target production). Review output; do not execute it blindly. The initial production comparison emitted redundant function and constraint definitions even after hardening. A diff is not a complete security or data verification.
+Schema comparison: `npx supabase db diff --remote=%DEV_REF% --schema public` (or explicitly target production). Review output; do not execute it blindly. Schema diffs can contain redundant function and constraint definitions. A diff is not a complete security or data verification.
 
 Production migration deployments are manual. A Git commit or ordinary Vercel deployment is not a database migration deployment unless migration automation is explicitly configured.
 
@@ -95,3 +95,5 @@ Production migration deployments are manual. A Git commit or ordinary Vercel dep
 - [Supabase CLI reference](https://supabase.com/docs/reference/cli)
 - [Backup and recovery](BACKUP-AND-RECOVERY.md)
 - [Maintenance](MAINTENANCE.md)
+- [Database testing](DATABASE-TESTING.md)
+- [Application testing](TESTING.md)
