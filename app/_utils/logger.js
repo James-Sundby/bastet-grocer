@@ -5,6 +5,7 @@ import { getFriendlyErrorMessage } from "./errorHandling";
 const operations = new Set([
 	"categoryPreferences.load",
 	"categoryPreferences.upsert",
+	"household.session",
 	"itemForm.rememberCategory",
 	"itemForm.submit",
 	"items.add",
@@ -82,6 +83,7 @@ const diagnosticMessages = new Set([
 	"Quick add ID is required.",
 	"Quantity change must be -1 or 1.",
 	"No household shopping lists are available.",
+	"Household session is not ready.",
 	"Supabase access token is required.",
 	"This view is no longer active.",
 ]);
@@ -107,6 +109,11 @@ const mutationOperations = new Set([
 ]);
 
 const expectedRejections = new Set([
+	"This item is already on your shopping list. Adding this quantity would exceed the maximum of 99.",
+	"This item is no longer available. Refresh your shopping list and try again.",
+	"Quantity cannot be below 1.",
+	"Quantity cannot exceed 99.",
+	"This Quick Add is no longer available. Refresh your Quick Adds and try again.",
 	"Item details are required.",
 	"Item name must be text.",
 	"Note must be text.",
@@ -201,5 +208,17 @@ export function logError(operation, error) {
 		}
 	} catch {
 		// Diagnostics must not replace the original failure or prevent recovery.
+	}
+}
+
+// Recovery diagnostics contain only fixed collection and lifecycle labels.
+export function logRealtimeEvent(operation, event) {
+	try {
+		if (operation !== "lists.realtime" && operation !== "items.realtime")
+			return;
+		if (event !== "RECONNECT_ATTEMPT" && event !== "RECONNECTED") return;
+		console.info("[Bastet Grocer]", { operation, event });
+	} catch {
+		// Diagnostics must not interrupt subscription recovery.
 	}
 }

@@ -76,6 +76,16 @@ describe("getFriendlyErrorMessage", () => {
 
 	it.each([
 		[
+			"Shopping item combined quantity exceeds 99.",
+			"This item is already on your shopping list. Adding this quantity would exceed the maximum of 99.",
+		],
+		[
+			"Item not found.",
+			"This item is no longer available. Refresh your shopping list and try again.",
+		],
+		["Quantity cannot be below 1.", "Quantity cannot be below 1."],
+		["Quantity cannot exceed 99.", "Quantity cannot exceed 99."],
+		[
 			"List not found.",
 			"This shopping list is no longer available. Refresh your lists and try again.",
 		],
@@ -101,6 +111,7 @@ describe("getFriendlyErrorMessage", () => {
 		new Error("Item ID is required."),
 		new Error("Quantity change must be -1 or 1."),
 		{ code: "P0002", message: "List not found." },
+		{ code: "P0002", message: "Shopping item combined quantity exceeds 99." },
 		{ code: "P0001", message: "List not found. Private details" },
 		new Error("Unexpected database failure"),
 		{ code: "23505", message: "duplicate key violates unique constraint" },

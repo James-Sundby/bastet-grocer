@@ -8,6 +8,7 @@ import {
 	updateItem,
 	updateItemStatus,
 } from "@/app/_services/item-service";
+import { getFriendlyErrorMessage } from "@/app/_utils/errorHandling";
 import { createSupabaseMock } from "./supabaseMock";
 
 const item = { name: "Cheese", quantity: 1, category: "dairy", note: "" };
@@ -223,4 +224,33 @@ describe("invalid item mutation inputs", () => {
 			});
 		},
 	);
+});
+
+describe("quantity RPC contracts", () => {
+	it("preserves overflow from addItem for contextual display", async () => {
+		const error = {
+			code: "P0001",
+			message: "Shopping item combined quantity exceeds 99.",
+		};
+		const { supabase } = createSupabaseMock({ error });
+		await expect(addItem(supabase, "org-1", "list-1", item)).rejects.toBe(
+			error,
+		);
+		expect(getFriendlyErrorMessage(error, "fallback")).toBe(
+			"This item is already on your shopping list. Adding this quantity would exceed the maximum of 99.",
+		);
+	});
+	it.each([
+		[
+			"Item not found.",
+			"This item is no longer available. Refresh your shopping list and try again.",
+		],
+		["Quantity cannot be below 1.", "Quantity cannot be below 1."],
+		["Quantity cannot exceed 99.", "Quantity cannot exceed 99."],
+	])("preserves the distinct quantity error: %s", async (message, friendly) => {
+		const error = { code: "P0001", message };
+		const { supabase } = createSupabaseMock({ error });
+		await expect(changeItemQuantity(supabase, row.id, 1)).rejects.toBe(error);
+		expect(getFriendlyErrorMessage(error, "fallback")).toBe(friendly);
+	});
 });

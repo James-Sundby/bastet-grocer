@@ -1,6 +1,5 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
 import { useState } from "react";
 import { useActiveGroceryList } from "@/app/_hooks/useActiveGroceryList";
 import { useItemCategoryPreferences } from "@/app/_hooks/useItemCategoryPreferences";
@@ -9,6 +8,7 @@ import { useSupabaseClient } from "@/app/_hooks/useSupabaseClient";
 import { getHouseholdPermissions } from "@/app/_utils/householdPermissions";
 import Toast from "@/app/components/atoms/toast";
 import ConfirmationModal from "@/app/components/molecules/confirmationModal";
+import HouseholdSessionGate from "@/app/components/molecules/householdSessionGate";
 import PageLoadAlert from "@/app/components/molecules/pageLoadAlert";
 import SyncWarning from "@/app/components/molecules/syncWarning";
 import { GroceryPageSkeleton } from "@/app/components/skeletons/groceryPageSkeleton";
@@ -17,29 +17,29 @@ import DesktopShoppingListView from "../../components/views/desktopShoppingListV
 import MobileShoppingListView from "../../components/views/mobileShoppingListView";
 
 export default function ShoppingListClient(props) {
-	const { isLoaded, orgId, userId, orgRole } = useAuth();
-
-	if (!isLoaded || orgId !== props.orgId || userId !== props.userId) {
-		return <GroceryPageSkeleton />;
-	}
-
 	return (
-		<ShoppingListClientContent
-			key={`${orgId}:${userId}`}
-			{...props}
-			orgRole={orgRole}
-		/>
+		<HouseholdSessionGate orgId={props.orgId} userId={props.userId}>
+			{({ session, orgRole }) => (
+				<ShoppingListClientContent
+					key={`${props.orgId}:${props.userId}:${session.id}`}
+					{...props}
+					session={session}
+					orgRole={orgRole}
+				/>
+			)}
+		</HouseholdSessionGate>
 	);
 }
 
 function ShoppingListClientContent({
 	orgId,
 	orgRole,
+	session,
 	initialLists,
 	initialActiveListId,
 	initialItems,
 }) {
-	const supabase = useSupabaseClient();
+	const supabase = useSupabaseClient(session, orgId);
 
 	const permissions = getHouseholdPermissions(orgRole);
 

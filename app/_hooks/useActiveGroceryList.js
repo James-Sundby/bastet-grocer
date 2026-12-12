@@ -5,8 +5,7 @@ import { useCallback, useEffect } from "react";
 import {
 	createList,
 	deleteList,
-	ensureDefaultList,
-	getLists,
+	loadHouseholdLists,
 	renameList,
 } from "../_services/list-service";
 import { getFriendlyErrorMessage } from "../_utils/errorHandling";
@@ -35,23 +34,7 @@ export function useActiveGroceryList({
 	const requestedListId = searchParams.get("list");
 
 	const loadRows = useCallback(
-		async (isCurrent) => {
-			let lists = await getLists(supabase, orgId);
-
-			if (!lists.length && isCurrent()) {
-				await ensureDefaultList(supabase);
-
-				if (isCurrent()) {
-					lists = await getLists(supabase, orgId);
-				}
-			}
-
-			if (!lists.length) {
-				throw new Error("No household shopping lists are available.");
-			}
-
-			return lists;
-		},
+		(isCurrent) => loadHouseholdLists(supabase, orgId, isCurrent),
 		[supabase, orgId],
 	);
 

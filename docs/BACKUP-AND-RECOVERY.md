@@ -14,7 +14,7 @@ The PowerShell script targets the configured production reference, not the linke
 
 Default destination: `%USERPROFILE%\Bastet-Grocer-Backups`. Completed backups contain `roles.sql`, `schema.sql`, `data.sql`, `checksums.csv` and `metadata.json`. Incomplete backups retain the `.partial` suffix. Review `backup.log`, the exit code, source project metadata and file sizes. SHA-256 hashes detect subsequent file changes, not logical database consistency.
 
-The data dump excludes `storage.buckets_vectors` and `storage.vector_indexes`, which caused a permissions failure in the original restore exercise. Bastet Grocer does not currently require these tables. Revisit the exclusions if the application starts using vector storage.
+The data dump excludes `storage.buckets_vectors` and `storage.vector_indexes`, because they require permissions not available during the logical export. Bastet Grocer does not currently require these tables. Revisit the exclusions if the application starts using vector storage.
 
 Do not change database schema during the backup. Roles, schema and data are exported separately; these files are not guaranteed to represent one atomic snapshot. The logical backup covers the application database, not a complete Clerk account/organization backup, all Supabase settings or Storage object files. Preserve Clerk configuration independently.
 
@@ -34,9 +34,11 @@ Import-Csv (Join-Path $BackupDir 'checksums.csv') | ForEach-Object {
 
 ## Recovery exercise
 
-Perform this quarterly or after significant backup procedure changes. The December 10, 2026 recovery exercise restored application records into a disposable local Supabase PostgreSQL instance. The steps below adapt that procedure. Do not restore onto production or your normal local project.
+Perform this exercise quarterly or after significant backup procedure changes. Restore into a disposable local Supabase PostgreSQL instance, not production or the normal local project. Verify the backup checksums first.
 
-From the repository root in Windows CMD, stop the ordinary local stack (retain its volumes), then select a new, unused recovery directory outside the repository:
+Record the date, backup used, restore result and integrity checks privately. The last documented successful recovery exercise was December 10, 2026.
+
+From the repository root in Windows CMD, stop the ordinary local stack (retain its volumes), then select a new, unused recovery directory outside the repository. Replace `UNIQUE` with a unique suffix and `YOUR_COMPLETED_BACKUP` with the actual backup directory name:
 
 ```cmd
 npx supabase stop
@@ -108,5 +110,7 @@ docker volume ls
 Confirm the recovery container and volumes are gone, remove the unused temporary configuration directory if desired, and restart ordinary local Supabase from the repository root with `npx supabase start`. Retain the original backup privately.
 
 For a real production incident, stop writes as appropriate, identify the desired recovery point, preserve any remaining data, restore and validate in an isolated target first, then plan the production recovery/cutover and verify Clerk and application connectivity. Never blindly replay a dump into a populated production database.
+
+See [maintenance](MAINTENANCE.md), [database development](DATABASE.md) and [database testing](DATABASE-TESTING.md).
 
 [Supabase backup and restore guide](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
