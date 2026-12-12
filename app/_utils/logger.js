@@ -109,6 +109,11 @@ const mutationOperations = new Set([
 ]);
 
 const expectedRejections = new Set([
+	"This item is already on your shopping list. Adding this quantity would exceed the maximum of 99.",
+	"This item is no longer available. Refresh your shopping list and try again.",
+	"Quantity cannot be below 1.",
+	"Quantity cannot exceed 99.",
+	"This Quick Add is no longer available. Refresh your Quick Adds and try again.",
 	"Item details are required.",
 	"Item name must be text.",
 	"Note must be text.",

@@ -40,6 +40,17 @@ const friendlyErrorMessages = new Set([
 // These RPC messages do not distinguish a deleted record from an inaccessible one.
 const rpcRecoveryMessages = new Map([
 	[
+		"Shopping item combined quantity exceeds 99.",
+		"This item is already on your shopping list. Adding this quantity would exceed the maximum of 99.",
+	],
+	[
+		"Item not found.",
+		"This item is no longer available. Refresh your shopping list and try again.",
+	],
+	["Quantity cannot be below 1.", "Quantity cannot be below 1."],
+	["Quantity cannot exceed 99.", "Quantity cannot exceed 99."],
+
+	[
 		"List not found.",
 		"This shopping list is no longer available. Refresh your lists and try again.",
 	],

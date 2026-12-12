@@ -151,6 +151,8 @@ Use the development environment for failure simulations. Confirm both `npm run d
 
 - [ ] Rename a grocery item or Quick Add to an existing name; verify the friendly toast, unchanged record and sanitized warning.
 - [ ] Add to an existing Quick Add at quantity 99; verify the combined-quantity rejection and warning.
+- [ ] Add to a shopping item at quantity 99, both directly and by sending a Quick Add; verify a clear rejection and no change to the stored item.
+- [ ] Add more of an existing checked grocery item below the limit; verify it becomes unchecked.
 - [ ] Verify normal item and list mutations still succeed.
 - [ ] Verify stale edits produce a recovery message if a concurrent edit can be reproduced.
 - [ ] Simulate an initial server-loading failure; verify the alert and manual **Try again** action after restoring normal behaviour.

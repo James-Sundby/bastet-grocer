@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { logError } from "@/app/_utils/logger";
+import { logError, logRealtimeEvent } from "@/app/_utils/logger";
 
 function captureWithLevel(operation, error) {
 	const errors = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -303,4 +303,62 @@ it("records a household session timeout without identifiers", () => {
 			},
 		],
 	});
+});
+
+describe("logRealtimeEvent", () => {
+	it.each([
+		["items.realtime", "RECONNECT_ATTEMPT"],
+		["lists.realtime", "RECONNECTED"],
+	])("logs %s %s at info severity", (operation, event) => {
+		const spy = vi.spyOn(console, "info").mockImplementation(() => {});
+		try {
+			logRealtimeEvent(operation, event);
+			expect(spy.mock.calls).toEqual([
+				["[Bastet Grocer]", { operation, event }],
+			]);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it("ignores arbitrary operations and event values", () => {
+		const spy = vi.spyOn(console, "info").mockImplementation(() => {});
+		try {
+			logRealtimeEvent("items.realtime.private-id", "RECONNECTED");
+			logRealtimeEvent("items.realtime", "private token");
+			expect(spy.mock.calls.length).toBe(0);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it("does not interrupt recovery when console logging throws", () => {
+		const spy = vi.spyOn(console, "info").mockImplementation(() => {
+			throw new Error("Console unavailable");
+		});
+		try {
+			logRealtimeEvent("items.realtime", "RECONNECTED");
+			expect(spy).toHaveBeenCalledTimes(1);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+});
+
+describe("quantity rule diagnostics", () => {
+	it.each([
+		["items.add", "Shopping item combined quantity exceeds 99."],
+		["quickAdds.sendToList", "Shopping item combined quantity exceeds 99."],
+		["items.changeQuantity", "Quantity cannot exceed 99."],
+		["quickAdds.changeQuantity", "Quantity cannot be below 1."],
+		["items.changeQuantity", "Item not found."],
+		["quickAdds.changeQuantity", "Quick add item not found."],
+	])(
+		"logs expected RPC rejection as a warning: %s %s",
+		(operation, message) => {
+			expect(
+				captureWithLevel(operation, { code: "P0001", message }).level,
+			).toBe("warn");
+		},
+	);
 });

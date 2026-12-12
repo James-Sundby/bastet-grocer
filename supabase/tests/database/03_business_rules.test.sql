@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions, pg_catalog;
-select plan(40);
+select plan(60);
 
 insert into public.lists (id, org_id, title, created_by) values
  ('00000000-0000-4000-8000-000000005501', 'org_pgtap_bastet_a', 'Test A', 'user_pgtap_admin_a'),
@@ -60,18 +60,41 @@ select is((select title from public.ensure_default_list()), 'Shopping List'::tex
 select is((select id from public.ensure_default_list()), (select id from public.lists where org_id='org_pgtap_bastet_empty'), 'repeated initialization returns existing list');
 select is((select count(*) from public.lists where org_id='org_pgtap_bastet_empty'), 1::bigint, 'repeated initialization leaves exactly one list');
 
--- Existing behaviour intentionally slated for change in 5.5.2
+-- Quantity and completion RPC contracts.
 reset role;
 set local request.jwt.claims = '{"role":"authenticated","sub":"user_pgtap_admin_a","org_id":"org_pgtap_bastet_a","org_role":"org:admin"}';
 set local role authenticated;
-select is((select quantity from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Baseline clamp',100,'other')), 99, 'CURRENT: initial quantity over 99 clamps to 99');
-select is((select quantity from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Baseline clamp',1,'other')), 99, 'CURRENT: combined quantity over 99 clamps to 99');
-select throws_ok($sql$select * from public.change_item_quantity((select id from public.items where list_id='00000000-0000-4000-8000-000000005501' and name='Baseline clamp'),1)$sql$, 'P0001', 'Item not found or quantity must stay between 1 and 99.', 'CURRENT: quantity maximum produces ambiguous error');
-select is((select quantity from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Baseline minimum',0,'other')), 1, 'CURRENT: zero initial quantity clamps to 1');
-select throws_ok($sql$select * from public.change_item_quantity((select id from public.items where list_id='00000000-0000-4000-8000-000000005501' and name='Baseline minimum'),-1)$sql$, 'P0001', 'Item not found or quantity must stay between 1 and 99.', 'CURRENT: quantity minimum produces ambiguous error');
-select is((select completed from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Baseline checked',1,'other','',true)), true, 'completed fixture inserted');
-select is((select completed from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Baseline checked',1,'other','',false)), true, 'CURRENT: adding an existing completed item leaves it checked');
-select throws_ok($sql$select * from public.change_item_quantity('00000000-0000-4000-8000-000000005599',1)$sql$, 'P0001', 'Item not found or quantity must stay between 1 and 99.', 'CURRENT: missing item produces same ambiguous error');
+select throws_ok($sql$select * from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Invalid maximum',100,'other')$sql$, 'P0001', 'Quantity must stay between 1 and 99.', 'initial quantity over 99 rejected');
+select throws_ok($sql$select * from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Invalid minimum',0,'other')$sql$, 'P0001', 'Quantity must stay between 1 and 99.', 'zero initial quantity rejected');
+select throws_ok($sql$select * from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Invalid null',null,'other')$sql$, 'P0001', 'Quantity must stay between 1 and 99.', 'explicit null quantity rejected');
+select is((select count(*) from public.items where name in ('Invalid maximum','Invalid minimum','Invalid null')), 0::bigint, 'invalid additions create no rows');
+select is((select quantity from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Boundary',98,'other','original',true)), 98, 'valid initial quantity accepted');
+select is((select quantity from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Boundary',1,'other')), 99, 'combined quantity exactly 99 accepted');
+select is((select completed from public.items where name='Boundary'), false, 'adding more of a checked item reopens it');
+select is((select note from public.items where name='Boundary'), 'original'::text, 'empty note preserves prior note');
+update public.items set completed=true where name='Boundary';
+select throws_ok($sql$select * from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Boundary',1,'other','replacement')$sql$, 'P0001', 'Shopping item combined quantity exceeds 99.', 'combined overflow rejected');
+select is((select quantity from public.items where name='Boundary'), 99, 'overflow leaves quantity unchanged');
+select is((select completed from public.items where name='Boundary'), true, 'overflow leaves completion unchanged');
+select is((select note from public.items where name='Boundary'), 'original'::text, 'overflow leaves note unchanged');
+select throws_ok($sql$select * from public.change_item_quantity((select id from public.items where name='Boundary'),1)$sql$, 'P0001', 'Quantity cannot exceed 99.', 'item maximum distinguished');
+select is((select quantity from public.change_item_quantity((select id from public.items where name='Boundary'),-1)), 98, 'decrement at maximum succeeds');
+select is((select quantity from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Minimum')), 1, 'omitted quantity defaults to one');
+select throws_ok($sql$select * from public.change_item_quantity((select id from public.items where name='Minimum'),-1)$sql$, 'P0001', 'Quantity cannot be below 1.', 'item minimum distinguished');
+select throws_ok($sql$select * from public.change_item_quantity('00000000-0000-4000-8000-000000005599',1)$sql$, 'P0001', 'Item not found.', 'missing item distinguished');
+select throws_ok($sql$select * from public.change_item_quantity('00000000-0000-4000-8000-000000005512',1)$sql$, 'P0001', 'Item not found.', 'foreign item indistinguishable from missing item');
+update public.quick_add_items set quantity=99 where id='00000000-0000-4000-8000-000000005521';
+select throws_ok($sql$select * from public.change_quick_add_quantity('00000000-0000-4000-8000-000000005521',1)$sql$, 'P0001', 'Quantity cannot exceed 99.', 'Quick Add maximum distinguished');
+update public.quick_add_items set quantity=1 where id='00000000-0000-4000-8000-000000005521';
+select throws_ok($sql$select * from public.change_quick_add_quantity('00000000-0000-4000-8000-000000005521',-1)$sql$, 'P0001', 'Quantity cannot be below 1.', 'Quick Add minimum distinguished');
+select throws_ok($sql$select * from public.change_quick_add_quantity('00000000-0000-4000-8000-000000005599',1)$sql$, 'P0001', 'Quick add item not found.', 'missing Quick Add distinguished');
+select throws_ok($sql$select * from public.change_quick_add_quantity('00000000-0000-4000-8000-000000005522',1)$sql$, 'P0001', 'Quick add item not found.', 'foreign Quick Add indistinguishable from missing');
+select is((select quantity from public.add_or_increment_item('00000000-0000-4000-8000-000000005501','Eggs',98,'dairy','',true)), 98, 'create checked item matching Quick Add');
+select is((select quantity from public.add_quick_add_to_list('00000000-0000-4000-8000-000000005521','00000000-0000-4000-8000-000000005501')), 99, 'send Quick Add up to maximum');
+select is((select completed from public.items where name='Eggs'), false, 'sending Quick Add reopens checked item');
+select throws_ok($sql$select * from public.add_quick_add_to_list('00000000-0000-4000-8000-000000005521','00000000-0000-4000-8000-000000005501')$sql$, 'P0001', 'Shopping item combined quantity exceeds 99.', 'sending Quick Add over maximum rejected');
+select is((select quantity from public.items where name='Eggs'), 99, 'failed send leaves shopping item unchanged');
+select is((select quantity from public.quick_add_items where id='00000000-0000-4000-8000-000000005521'), 1, 'sending does not consume Quick Add');
 
 reset role;
 select * from finish();
