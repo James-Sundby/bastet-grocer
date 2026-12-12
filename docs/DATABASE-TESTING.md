@@ -33,7 +33,8 @@ Run `npm run test:db` if the script is configured. Keep database tests separate 
 | `supabase/tests/database/01_privileges.test.sql` | 48 | RLS enabled, table/column privileges, RPC execute grants, security-definer configuration, actual anonymous read/execute denial |
 | `supabase/tests/database/02_authorization.test.sql` | 65 | Household and personal data isolation, admin/member restrictions, positive writes, cross-household RPC denial, last-list protection, cascade verification |
 | `supabase/tests/database/03_business_rules.test.sql` | 60 | Quantity and text constraints, normalization, foreign keys, RPC results, default-list initialization, quantity boundaries and completion behaviour |
-| Total | 173 | Current test plan |
+| `supabase/tests/database/04_write_privileges.test.sql` | 87 | Column-level grants, protected metadata, Quick Add RPC compatibility and category preference upserts |
+| Total | 260 | Current test plan |
 
 Each file begins a transaction, declares its test plan, sets up its own fictional data where necessary, runs assertions, calls `finish()` and rolls back. No test fixture is intended to persist. The CLI also manages pgTAP for the local test run. Do not add test fixtures to migrations or production seed data.
 
@@ -50,11 +51,11 @@ Business-rule tests check SQLSTATE for constraints and use exact messages for ex
 
 Shopping-list additions (including Quick Adds sent to a list) reject submitted quantities outside 1–99 and reject combined quantities above 99. An omitted quantity defaults to one; an explicit null is rejected. A successful addition to an existing item marks it incomplete; rejected additions leave quantity, note and completion unchanged. The existing category is preserved and an empty incoming note retains the existing note. Quantity changes return distinct missing/unavailable, minimum and maximum errors. Foreign records and missing records intentionally share the same unavailable error.
 
-When changing these rules, update the migration, affected service contracts and corresponding assertions together. The suite does not yet assert additional immutable-column restrictions on lists or Quick Adds. Add those assertions if the privileges are tightened.
+When changing these rules, update the migration, affected service contracts and corresponding assertions together. The write-privilege suite checks both effective grants and real writes as an authenticated administrator, including the merge-upsert shape used for category preferences. See [database development](DATABASE.md) for allowed columns.
 
 ## Interpreting results
 
-With the current test plans, a successful run should report three files and 173 passing assertions (`Result: PASS`). Use the actual runner output as the source of truth as tests are added or changed. If a test fails, review its name, SQLSTATE and actual result. Preserve the output and investigate whether the existing schema, test expectation or local configuration is responsible before applying changes. If the CLI cannot find the tests or extension, check `supabase test db --help`, the working directory, and local stack status.
+With the current test plans, a successful run should report four files and 260 passing assertions (`Result: PASS`). Use the actual runner output as the source of truth as tests are added or changed. If a test fails, review its name, SQLSTATE and actual result. Preserve the output and investigate whether the existing schema, test expectation or local configuration is responsible before applying changes. If the CLI cannot find the tests or extension, check `supabase test db --help`, the working directory, and local stack status.
 
 Run the suite against the current local migrations before relying on its results. A passing suite is evidence for the tested database behaviours, not a complete penetration test.
 
