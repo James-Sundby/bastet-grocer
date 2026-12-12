@@ -42,7 +42,7 @@ export default function RapidItemModal({
 				aria-labelledby={titleId}
 				data-inline-toasts={toasts ? "" : undefined}
 			>
-				<div className="modal-box flex w-full max-w-none flex-col p-0">
+				<div className="modal-box flex w-full max-w-none flex-col border border-primary bg-base-100 p-0">
 					<ModalHeader
 						titleId={titleId}
 						title={

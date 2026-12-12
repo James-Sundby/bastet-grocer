@@ -20,7 +20,9 @@ export default function ConfirmationModal({
 	const titleId = useId();
 	const messageId = useId();
 
-	const confirmButtonClass = variant === "error" ? "btn-error" : "btn-primary";
+	const isError = variant === "error";
+	const borderClass = isError ? "border-error" : "border-primary";
+	const confirmButtonClass = isError ? "btn-error" : "btn-primary";
 
 	useEffect(() => {
 		const modal = modalRef.current;
@@ -50,8 +52,10 @@ export default function ConfirmationModal({
 				requestClose();
 			}}
 		>
-			<div className="modal-box flex w-[calc(100%_-_2rem)] max-w-md flex-col border border-base-300 bg-base-100 p-0 md:w-[calc(100%_-_4rem)]">
-				<ModalHeader titleId={titleId} title={title} />
+			<div
+				className={`modal-box flex w-[calc(100%-2rem)] max-w-md flex-col border bg-base-100 p-0 md:w-[calc(100%-4rem)] ${borderClass}`}
+			>
+				<ModalHeader titleId={titleId} title={title} variant={variant} />
 				<div className="flex flex-col gap-4 p-4">
 					<p id={messageId} className="text-sm text-base-content/75">
 						{message}

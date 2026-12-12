@@ -44,7 +44,7 @@ function ListNameForm({
 					type="text"
 					value={value}
 					onChange={(event) => onChange(event.target.value)}
-					className="input w-full min-w-0 flex-1 text-base"
+					className="input w-full min-w-0 text-base"
 					placeholder={placeholder}
 					maxLength={LIST_LIMITS.titleMaxLength}
 					required
@@ -155,12 +155,12 @@ function DeleteListConfirmation({
 	isBusy,
 }) {
 	return (
-		<section className="flex flex-col gap-3 rounded-box border border-error/20 bg-error/10 p-3">
-			<h3 className="wrap-break-word font-semibold text-error">
+		<section className="flex flex-col gap-3 p-1">
+			<h3 className="wrap-break-word font-semibold text-base-content">
 				Delete {list.title}?
 			</h3>
 
-			<p className="text-sm text-error">
+			<p className="text-sm text-base-content">
 				This will permanently delete this shopping list and all its grocery
 				items. This action cannot be undone.
 			</p>
@@ -213,6 +213,10 @@ export default function ShoppingListManager({
 
 	const hasMultipleLists = lists.length > 1;
 	const canDeleteLists = canManageLists && hasMultipleLists;
+	const deleteTarget =
+		canDeleteLists && listAction?.type === "delete"
+			? lists.find((list) => list.id === listAction.listId)
+			: null;
 
 	const resetListAction = () => {
 		setListAction(null);
@@ -364,9 +368,12 @@ export default function ShoppingListManager({
 					}
 				}}
 			>
-				<div className="modal-box flex w-full max-w-none flex-col p-0 text-left sm:max-w-md">
+				<div
+					className={`modal-box flex w-full max-w-none flex-col border bg-base-100 p-0 text-left sm:max-w-md ${deleteTarget ? "border-error" : "border-primary"}`}
+				>
 					<ModalHeader
 						titleId={titleId}
+						variant={deleteTarget ? "error" : "primary"}
 						title={
 							canManageLists ? "Manage Shopping Lists" : "Select Shopping List"
 						}
@@ -395,19 +402,17 @@ export default function ShoppingListManager({
 										listAction?.type === "rename" &&
 										listAction.listId === list.id;
 
-									const isDeletingThisList =
-										canDeleteLists &&
-										listAction?.type === "delete" &&
-										listAction.listId === list.id;
+									const isDeletingThisList = list === deleteTarget;
+									const rowColours = isDeletingThisList
+										? "border-error bg-error/10"
+										: isActive
+											? "border-primary/40 bg-primary/5"
+											: "border-base-300 bg-base-100";
 
 									return (
 										<li
 											key={list.id}
-											className={`min-w-0 rounded-box border p-2 ${
-												isActive
-													? "border-primary/40 bg-primary/5"
-													: "border-base-300 bg-base-100"
-											}`}
+											className={`min-w-0 rounded-box border p-2 ${rowColours}`}
 										>
 											{isEditingThisList ? (
 												<ListNameForm
