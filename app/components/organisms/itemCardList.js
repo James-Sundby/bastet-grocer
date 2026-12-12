@@ -43,7 +43,7 @@ export default function ItemCardList({
 
 	return (
 		<section className="flex w-full flex-col gap-3">
-			<fieldset className="flex w-full gap-1 rounded-box border border-base-300 bg-base-200 p-1">
+			<fieldset className="flex w-full gap-1 rounded-box border border-base-300 bg-base-100 p-1">
 				<legend className="sr-only">Sort items by</legend>
 				{[
 					{ value: "category", label: "Department" },

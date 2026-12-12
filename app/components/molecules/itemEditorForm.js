@@ -114,7 +114,9 @@ export default function ItemEditorForm({
 
 			{isEditing && onDeleteItem && (
 				<div className="flex flex-col gap-2 border-t border-base-300 pt-4">
-					<p className="text-sm font-bold text-error">{copy.deleteTitle}</p>
+					<p className="text-sm font-bold text-base-content">
+						{copy.deleteTitle}
+					</p>
 
 					<button
 						type="button"

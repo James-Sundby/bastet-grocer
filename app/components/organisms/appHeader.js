@@ -15,7 +15,7 @@ export default function AppHeader() {
 				aria-label="Main navigation"
 			>
 				<div className="flex min-w-0 flex-1 items-center">
-					<p className="h-auto text-lg font-black text-primary sm:text-xl md:text-2xl lg:text-4xl">
+					<p className="h-auto text-lg font-black text-primary-content sm:text-xl md:text-2xl lg:text-4xl">
 						Bastet Grocer
 					</p>
 				</div>

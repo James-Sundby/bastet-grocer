@@ -160,7 +160,7 @@ function DesktopTableSkeleton({ isQuickAdd }) {
 			</header>
 			<div className="min-h-0 flex-1 overflow-auto bg-base-100">
 				<table
-					className={`table table-zebra w-full table-fixed [&_th]:px-3 [&_th]:py-3 [&_td]:px-3 [&_td]:py-3 [&_td]:align-middle [&_th:first-child]:pl-4 [&_td:first-child]:pl-4 [&_th:last-child]:pr-4 [&_td:last-child]:pr-4 xl:[&_th:first-child]:pl-6 xl:[&_td:first-child]:pl-6 xl:[&_th:last-child]:pr-6 xl:[&_td:last-child]:pr-6 ${isQuickAdd ? "min-w-[42rem]" : "min-w-[40rem]"}`}
+					className={`table table-zebra w-full table-fixed [&_td]:px-3 [&_td]:py-3 [&_td]:align-middle [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 xl:[&_th:first-child]:pl-6 xl:[&_td:first-child]:pl-6 xl:[&_th:last-child]:pr-6 xl:[&_td:last-child]:pr-6 ${isQuickAdd ? "min-w-2xl" : "min-w-160"}`}
 				>
 					<thead>
 						<tr className="border-b border-base-300">
